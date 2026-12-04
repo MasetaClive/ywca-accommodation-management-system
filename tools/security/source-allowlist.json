@@ -484,13 +484,13 @@
     },
     {
       "path": "frontend/deploy/windows/operations.mjs",
-      "size": 15777,
-      "sha256": "bdfcfa46b4e7b68ca782e6f02363aceb6f650fc29c6eb49b1e578783416705cb"
+      "size": 15799,
+      "sha256": "5f5b034d8f176767892422ccca8502dca4446022c1bd941bdac3a864b0fa78f9"
     },
     {
       "path": "frontend/deploy/windows/operations.test.mjs",
-      "size": 11506,
-      "sha256": "193b280e3e0a67c8b82896e58dfc1f00cc984b457d53a5a8469e370d20c7101d"
+      "size": 14403,
+      "sha256": "6e2d174b0950c7e00fed445c7e08bbf2af02c8f9147210c5be15436c7dd5035f"
     },
     {
       "path": "frontend/deploy/windows/PRODUCTION_ACCEPTANCE_CHECKLIST.md",
@@ -954,8 +954,8 @@
     },
     {
       "path": "tools/release/package.test.mjs",
-      "size": 6929,
-      "sha256": "293f959a69fec6e496260154ba8815bc689738bb39bec8aeb7529eaafa059fc6"
+      "size": 7605,
+      "sha256": "3a2a9a1a0e909a857d57ffd9766b06b27eb3f224a50b2eebb2b17cfb0e21e553"
     },
     {
       "path": "tools/release/RELEASE_NOTES.md",

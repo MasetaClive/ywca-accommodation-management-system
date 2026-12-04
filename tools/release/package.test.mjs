@@ -20,6 +20,17 @@ test('extract verifies all entries and refuses overwrite',()=>{const temp=fs.mkd
 test('collect preserves file bytes in stable path order',()=>{const temp=fs.mkdtempSync(path.join(os.tmpdir(),'ywca-release-order-'));try{fs.writeFileSync(path.join(temp,'z'),'z');fs.writeFileSync(path.join(temp,'a'),'a');assert.deepEqual(collect(temp).map(x=>x.path),['a','z']);}finally{fs.rmSync(temp,{recursive:true,force:true});}});
 
 for(const n of ['CON','safe/nul.txt','safe/com1','safe/name.','safe/name ','safe/name?.txt'])test('Windows unsafe path refused '+n,()=>assert.throws(()=>safeName(n)));
-test('ZIP opens with independent Windows Expand-Archive',{skip:process.platform!=='win32'},()=>{const temp=fs.mkdtempSync(path.join(os.tmpdir(),'ywca-release-independent-'));try{const file=path.join(temp,'fixture.zip'),out=path.join(temp,'expanded');fs.writeFileSync(file,zip(fixture()));const quote=s=>"'"+s.replaceAll("'","''")+"'";const r=spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-Command','Expand-Archive -LiteralPath '+quote(file)+' -DestinationPath '+quote(out)+' -ErrorAction Stop'],{encoding:'utf8',windowsHide:true,timeout:30000});assert.equal(r.status,0,'Native independent ZIP extraction failed.');assert.equal(fs.readFileSync(path.join(out,'frontend/dist/index.html'),'utf8'),'<html>SYNTHETIC ONLY</html>');}finally{fs.rmSync(temp,{recursive:true,force:true});}});
+test('ZIP opens with independent Windows .NET decoder',{skip:process.platform!=='win32'},()=>{
+ const temp=fs.mkdtempSync(path.join(os.tmpdir(),'ywca-release-independent-'));
+ try{
+  const file=path.join(temp,'fixture.zip'),out=path.join(temp,'expanded'),rows=fixture();fs.writeFileSync(file,zip(rows));
+  // Static command only: paths are data, not interpolated PowerShell. Direct framework loading avoids module auto-discovery/compiler startup.
+  const command="$ErrorActionPreference='Stop';$null=[System.Reflection.Assembly]::Load('System.IO.Compression.FileSystem, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089');[System.IO.Compression.ZipFile]::ExtractToDirectory($env:YWCA_RELEASE_TEST_ZIP,$env:YWCA_RELEASE_TEST_EXTRACT);";
+  const r=spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from(command,'utf16le').toString('base64')],{env:{...process.env,YWCA_RELEASE_TEST_ZIP:file,YWCA_RELEASE_TEST_EXTRACT:out},encoding:'utf8',windowsHide:true,timeout:30000});
+  assert.equal(r.status,0,'Native independent ZIP extraction failed.');
+  assert.deepEqual(collect(out).map(row=>row.path).sort(),rows.map(row=>row.path).sort(),'Independent extraction must contain exactly all fixture entries.');
+  for(const row of rows)assert.deepEqual(fs.readFileSync(path.join(out,...row.path.split('/'))),row.bytes,'Independent entry bytes differ: '+row.path);
+ }finally{fs.rmSync(temp,{recursive:true,force:true});}
+});
 
 for(const key of ['passed','failed','skipped'])test('missing backend counter refused '+key,()=>{const a=authority();delete a.qualification.suites.backend[key];assert.throws(()=>validateAuthority(a));});
