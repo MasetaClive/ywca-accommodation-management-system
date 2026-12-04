@@ -23,6 +23,9 @@ jobs:
           persist-credentials: false
       - shell: powershell
         run: ./tools/ci/Bootstrap-Runtime.ps1
+      - name: Select protected NTFS synthetic test storage
+        shell: powershell
+        run: ./tools/ci/Select-PrivateTemp.ps1 -NodePath (Join-Path $env:YWCA_QUALIFIED_RUNTIME 'node.exe')
       - name: Redacted tracked source and history security gate
         run: node tools/ci/run.mjs --suite security --output evidence/ci-security
       - name: Locked dependency audits (zero findings required)

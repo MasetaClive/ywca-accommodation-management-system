@@ -9,23 +9,23 @@
     },
     {
       "path": ".github/workflows/quality.yml",
-      "size": 2347,
-      "sha256": "7bd9846dc9aa38513269429a175a9ceb1c9e43138bdf399a414debcd7376fc58"
+      "size": 2543,
+      "sha256": "bafcf7cff93ce205a3c3272bffba14f3ea8ffdf61a6891c10aef32c38ffdfbf4"
     },
     {
       "path": ".github/workflows/release.yml",
-      "size": 4596,
-      "sha256": "cd7951a297a927a14d515825842e46d6040d62012345d182b6041dcc52ce1d79"
+      "size": 4792,
+      "sha256": "c8b67e268f72b498957d37be26c71d359d00dff7dbcb4f562e11a0f8b6b0212d"
     },
     {
       "path": ".github/workflows/security.yml",
-      "size": 931,
-      "sha256": "7b37f95408c2e6f6e61635cc2cd7375ca3ac5c3ae93a1cf2adcbaf09d3306d95"
+      "size": 1127,
+      "sha256": "44319b8ee46cd5be5c41769c84de30bcb71e9c37982c8525301ca4fa3b203a3f"
     },
     {
       "path": ".gitignore",
-      "size": 8932,
-      "sha256": "8cb8d1a21c05a4ad7dedd64d9ac795acb4988c32a0b530760b7a2d18b3da8531"
+      "size": 9033,
+      "sha256": "ddad6a1da6c8fb1d8ebf35c694fe02b4b8540cc52c4a399d78411575c6fa293a"
     },
     {
       "path": ".node-version",
@@ -873,14 +873,29 @@
       "sha256": "8db66fea8c379731a4f8ed3e823ce0a3575ada5d844e7eb72925da37be8dfdf6"
     },
     {
+      "path": "tools/ci/private-temp-probe.mjs",
+      "size": 892,
+      "sha256": "91acb77f33a08bd7dc4644bd8cf38fb55eca0f3034a2920381a7472440cf0423"
+    },
+    {
+      "path": "tools/ci/private-temp.test.mjs",
+      "size": 2058,
+      "sha256": "7ee41946405bf4620a39960bf157e4dc7e2a45dad9889a71a0442511275e6546"
+    },
+    {
       "path": "tools/ci/README.md",
-      "size": 3959,
-      "sha256": "030208f0163e0ee60c5a85ef6c74c68be367b967fef8d75c8e562bd78d508f8e"
+      "size": 4998,
+      "sha256": "11409ae04174821bd1e7f3abcf8d3360cf0f96160e1ccbc44e2aaba4cc9d8f37"
     },
     {
       "path": "tools/ci/run.mjs",
-      "size": 9189,
-      "sha256": "d26d3eea71c2fa0eaf0a0de04d429c91a4732eb23132ff6198461e45735a2cd0"
+      "size": 9222,
+      "sha256": "f53d7d33716444e0e10494feb4e96aaa56c398f9a75d53afda7a691b6dafd8a0"
+    },
+    {
+      "path": "tools/ci/Select-PrivateTemp.ps1",
+      "size": 3319,
+      "sha256": "a5416bef74d334ad6c425b2df6ce27c7f115e9febaa6beaa86e4a15c9565a441"
     },
     {
       "path": "tools/ci/Test-Runtime.ps1",

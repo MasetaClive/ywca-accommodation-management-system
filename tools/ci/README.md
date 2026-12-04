@@ -23,3 +23,7 @@ Source commit must remain clean, scanner allowlist current, source fingerprints 
 ## Runner prerequisites
 
 Windows2025 x64 hosted runner; Edge channel used by existing Playwright configs; discover OpenSSL using YWCA_TEST_OPENSSL for synthetic TLS tests. PowerShell5.1 parsers and disposable Windows operations tests must pass. Do not use the operational computer as a self-hosted runner. No production secrets in Actions, cache or artifacts. No pull_request_target execution of untrusted PR code.
+
+## Windows2025 temporary-volume qualification
+
+Hosted Windows2025 image rollout starting30November2026 moved the D: volume to ReFS; original runner TEMP may therefore fail the application's intentional NTFS protection. Primary evidence: https://github.com/actions/runner-images/issues/15315 . This is a runner fixture portability issue, not permission to weaken application filesystem/ACL/link restrictions. Each workflow records only original/chosen filesystem codes and guardPASS/FAIL, selects a fresh private nonredirected NTFS directory under the runner profile, and calls the unchanged production backup/config guards before any test DB is opened. TEMP/TMP are changed only for the current process/job via GITHUB_ENV, never Windows settings. Missing suitable NTFS storage fails closed. Local PowerShell5.1 dry-run tests exercise the actual guards and do not write GitHub environment settings. Hosted root cause is confirmed only when the original filesystem diagnostic is observed; the ReFS rollout alone is supporting evidence.

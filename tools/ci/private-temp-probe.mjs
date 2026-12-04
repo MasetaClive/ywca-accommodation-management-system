@@ -1,0 +1,4 @@
+// No server, database, secrets or weakened policy: exercise the actual production guards.
+import fs from 'node:fs';import path from 'node:path';import {runtimeCheck}from './policy.mjs';import {resolveBackupDirectory}from '../../frontend/backend/src/backup-destination.js';import {assertProtectedConfig}from '../../frontend/backend/src/protected-config.js';
+let file;
+try{runtimeCheck();const i=process.argv.indexOf('--directory');if(i<0||!process.argv[i+1])throw Error();const dir=path.resolve(process.argv[i+1]);resolveBackupDirectory(dir);file=path.join(dir,'guard-probe.env');fs.writeFileSync(file,'SYNTHETIC_GUARD_PROBE_ONLY=1\n',{flag:'wx'});assertProtectedConfig(file,path.join(dir,'unpublished-frontend'));console.log(JSON.stringify({guard:'PASS'}));}catch{console.log(JSON.stringify({guard:'FAIL'}));process.exitCode=1;}finally{if(file&&fs.existsSync(file))fs.unlinkSync(file);}
