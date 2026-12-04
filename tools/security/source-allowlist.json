@@ -849,8 +849,8 @@
     },
     {
       "path": "tools/ci/Bootstrap-Runtime.ps1",
-      "size": 1991,
-      "sha256": "429b4f1d6e6369b07f6c9a33cdff7106a4a548ba73dac3e41cc41fe76aa8aa62"
+      "size": 2127,
+      "sha256": "06230f74598598bc29893d85ea0d8882c95f671d5a44e6eb311ea9da80e3454b"
     },
     {
       "path": "tools/ci/diagnostics.mjs",
@@ -874,13 +874,13 @@
     },
     {
       "path": "tools/ci/private-temp-probe.mjs",
-      "size": 3294,
-      "sha256": "b37bba7495d8c01f4a99d2070e406bceeb7bc329d1e271c88bdeaac95e65073e"
+      "size": 5302,
+      "sha256": "29c7570bd05ec81114429ddba153504233631d61f086d492506c0ec2f070b882"
     },
     {
       "path": "tools/ci/private-temp.test.mjs",
-      "size": 4097,
-      "sha256": "0f0ba5cf282aa391dcf497766bb4768ed121a4d3a33a3d91ffc076795765cd7f"
+      "size": 7447,
+      "sha256": "48a949c60ba6f1184ab37835568b823362f6160795e8cadbd0611c33e7768f26"
     },
     {
       "path": "tools/ci/README.md",
@@ -894,8 +894,8 @@
     },
     {
       "path": "tools/ci/Select-PrivateTemp.ps1",
-      "size": 3564,
-      "sha256": "7aa6e11686c03d85cde6324f039d306e95dd2dc36bbe01fbc9e132b768106db3"
+      "size": 3902,
+      "sha256": "a8305210099a066ebf4702fe2202f46a4e78bdadba9e55a07b6223b7fa7d297d"
     },
     {
       "path": "tools/ci/Test-Runtime.ps1",

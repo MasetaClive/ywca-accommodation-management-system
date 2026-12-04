@@ -7,6 +7,8 @@ function Get-YwcaFilesystem([string]$Value){
 }
 $report=@{originalTempFilesystem=(Get-YwcaFilesystem ([IO.Path]::GetTempPath()));chosenTempFilesystem='NONE';candidateFilesystem='NONE';guardChecks=@();guard='FAIL'}
 $chosen=$null
+$warmupAttempted=$false
+$abortSelection=$false
 try{
  if(-not $DryRun -and ($env:GITHUB_ACTIONS -ne 'true' -or -not $env:GITHUB_ENV)){throw 'Hosted CI required.'}
  if($CandidateRoot -and -not $DryRun){throw 'Test-only root override refused.'}
@@ -28,14 +30,17 @@ try{
    [IO.Directory]::SetAccessControl($directory,$acl)
    $report.candidateFilesystem=Get-YwcaFilesystem $directory
    @{candidateFilesystem=$report.candidateFilesystem;guard='PROBING'} | ConvertTo-Json -Compress
-   $raw=& $NodePath (Join-Path $PSScriptRoot 'private-temp-probe.mjs') --directory $directory
+   $probeArgs=@((Join-Path $PSScriptRoot 'private-temp-probe.mjs'),'--directory',$directory)
+   if(-not $DryRun -and -not $warmupAttempted){$probeArgs+='--warmup';$warmupAttempted=$true}
+   $raw=& $NodePath @probeArgs 2>$null
    $code=$LASTEXITCODE
    $probe=ConvertFrom-Json -InputObject ($raw -join "`n")
    $report.guardChecks+=@($probe.checks)
+   if(@($probe.checks | Where-Object {$_.phase -eq 'prewarm' -and $_.category -ne 'PASS'}).Count -gt 0){$abortSelection=$true}
    if($code -ne 0 -or $probe.guard -ne 'PASS'){throw 'Production guard rejected the test directory.'}
    $chosen=$directory;$report.chosenTempFilesystem=Get-YwcaFilesystem $directory;$report.guard='PASS'
    break
-  }catch{if([IO.Directory]::Exists($directory)){[IO.Directory]::Delete($directory,$false)}}
+  }catch{if([IO.Directory]::Exists($directory)){[IO.Directory]::Delete($directory,$false)};if($abortSelection){break}}
  }
  if(-not $chosen){throw 'No protected nonredirected NTFS test directory available.'}
  if($DryRun){[IO.Directory]::Delete($chosen,$false);$chosen=$null}else{
