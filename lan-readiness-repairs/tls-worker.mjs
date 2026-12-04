@@ -1,0 +1,1 @@
+process.on('message',m=>{if(m?.type==='close-lan-test'){process.emit('SIGINT');process.disconnect();}});process.argv=[process.execPath,new URL('../frontend/backend/scripts/start-release.mjs',import.meta.url).pathname,'--config',process.env.YWCA_LAN_CONFIG];await import('../frontend/backend/scripts/start-release.mjs');

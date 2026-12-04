@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "exceptions": [
+    {
+      "path": "frontend/backend/tests/end-of-shift.test.mjs",
+      "kind": "review-hardcoded-secret",
+      "line": 21,
+      "lineSha256": "e469f5579bbd59c6dbfe02aa4bb6b182b26e23e9475ac8f6f36b46621648ce75",
+      "reason": "Reviewed existing synthetic isolated test fixture / VM mock; not operational credential. Exact line digest invalidates exception on change."
+    },
+    {
+      "path": "frontend/backend/tests/isolation-check.mjs",
+      "kind": "review-hardcoded-secret",
+      "line": 110,
+      "lineSha256": "069ea45aa98c7002948f74fc58b15ea93d3f2f8f98e14a37dcc92826519a4529",
+      "reason": "Reviewed existing synthetic isolated test fixture / VM mock; not operational credential. Exact line digest invalidates exception on change."
+    },
+    {
+      "path": "frontend/backend/tests/lan-deployment.test.mjs",
+      "kind": "review-hardcoded-secret",
+      "line": 29,
+      "lineSha256": "206e9b7c0f82459fbf636c2a7e1f8bb04ec6ec1b74e136d658975fb2611607bf",
+      "reason": "Reviewed existing synthetic isolated test fixture / VM mock; not operational credential. Exact line digest invalidates exception on change."
+    },
+    {
+      "path": "frontend/backend/tests/lan-deployment.test.mjs",
+      "kind": "review-hardcoded-secret",
+      "line": 69,
+      "lineSha256": "27b652170cccd55429539c0ba50e00c65e24c2d9abc40a2f5dca68b9c51fb059",
+      "reason": "Reviewed existing synthetic isolated test fixture / VM mock; not operational credential. Exact line digest invalidates exception on change."
+    },
+    {
+      "path": "frontend/backend/tests/lan-deployment.test.mjs",
+      "kind": "review-hardcoded-secret",
+      "line": 100,
+      "lineSha256": "18d6c41ad1e174f3b34ef0d30cdc196c2ee78a524d9740467d466a627cb65e3d",
+      "reason": "Reviewed existing synthetic isolated test fixture / VM mock; not operational credential. Exact line digest invalidates exception on change."
+    },
+    {
+      "path": "frontend/backend/tests/pre-barcode-checkout.test.mjs",
+      "kind": "review-hardcoded-secret",
+      "line": 13,
+      "lineSha256": "59ddbe5ecf6c50cea93d43bf625332e056a6a83ae9e55bfc84f729669e313b54",
+      "reason": "Reviewed existing synthetic isolated test fixture / VM mock; not operational credential. Exact line digest invalidates exception on change."
+    },
+    {
+      "path": "frontend/backend/tests/reception.test.mjs",
+      "kind": "review-hardcoded-secret",
+      "line": 29,
+      "lineSha256": "ea87966b50e2da730e009cb75c2027391d174c4ffb1e03d257edabe83786cd44",
+      "reason": "Reviewed existing synthetic isolated test fixture / VM mock; not operational credential. Exact line digest invalidates exception on change."
+    },
+    {
+      "path": "frontend/backend/tests/room-keys.test.mjs",
+      "kind": "review-hardcoded-secret",
+      "line": 21,
+      "lineSha256": "fb9d6e487e2eab1021c766659fcb54d27e43d910d23b8c3abbdacd4dc67e878c",
+      "reason": "Reviewed existing synthetic isolated test fixture / VM mock; not operational credential. Exact line digest invalidates exception on change."
+    },
+    {
+      "path": "frontend/backend/tests/shift-journals.test.mjs",
+      "kind": "review-hardcoded-secret",
+      "line": 20,
+      "lineSha256": "efd4318c2e5c9a07f283489e7672a324f245470842bf7fc7981eb61e8a7e37f9",
+      "reason": "Reviewed existing synthetic isolated test fixture / VM mock; not operational credential. Exact line digest invalidates exception on change."
+    },
+    {
+      "path": "frontend/tests/customer-booking.test.mjs",
+      "kind": "review-hardcoded-secret",
+      "line": 235,
+      "lineSha256": "0307a60e05453237f0fbef7f6d00c3b205f06fc279d29225ec8fce2666393222",
+      "reason": "Reviewed existing synthetic isolated test fixture / VM mock; not operational credential. Exact line digest invalidates exception on change."
+    },
+    {
+      "path": "frontend/tests/customer-booking.test.mjs",
+      "kind": "review-hardcoded-secret",
+      "line": 250,
+      "lineSha256": "b6cc768e28556a74d1c710debc455470175a170bc7923ef6eb2d2d89b056a3ce",
+      "reason": "Reviewed existing synthetic isolated test fixture / VM mock; not operational credential. Exact line digest invalidates exception on change."
+    }
+  ]
+}

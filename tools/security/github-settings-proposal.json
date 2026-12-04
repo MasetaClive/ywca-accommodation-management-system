@@ -1,0 +1,12 @@
+{
+  "status": "PROPOSED_NOT_APPLIED",
+  "repository": {"owner": "MasetaClive", "name": "ywca-accommodation-management-system", "visibility": "private", "defaultBranch": "main"},
+  "initialCommit": "Requires explicit owner approval of final source-allowlist and test results; no current commit exists",
+  "branches": ["dev", "staging", "main"],
+  "promotion": ["feature-or-fix -> dev", "dev -> staging", "accepted staging -> main", "hotfix from main -> dev and staging"],
+  "requiredChecks": ["quality-gate", "repository-and-dependencies"],
+  "protectionProposal": {"pullRequestsOnly": true, "resolvedConversations": true, "currentPassingChecks": true, "forcePush": false, "branchDeletion": false, "reviewer": "Owner must arrange an eligible reviewer and verify plan before requiring independent approval"},
+  "release": {"trigger": "manual workflow_dispatch only", "branch": "main", "immutableCommitRequired": true, "confirmation": "APPROVE OFFLINE PACKAGE", "environment": "release-approval", "authorizedActorsVariable": "YWCA_RELEASE_AUTHORIZED_ACTORS", "configured": false, "automaticOperationalDeployment": false},
+  "authentication": {"connectorLogin": "MasetaClive", "matchingAccessibleRepositoryFound": false, "gitCredentialManager": "2.6.1 installed; helper manager configured", "gitPushAuthentication": "NOT VERIFIED; do not retrieve or print stored credentials", "ghCli": "not found"},
+  "approvalBoundary": "No commit, branch ref creation, remote creation, publication or repository setting changes until explicit owner approval. Named environment does not itself enforce review."
+}

@@ -1,0 +1,18 @@
+.room-key-overlay { position: fixed; inset: 0; z-index: 1100; background: #0009; display: flex; align-items: center; justify-content: center; padding: 1rem; }
+.room-key-dialog { background: white; color: #17212b; width: min(100%, 560px); max-height: 90vh; overflow: auto; padding: 1.5rem; }
+.room-key-dialog input, .room-key-management select, .room-key-management textarea { display: block; width: 100%; box-sizing: border-box; margin: .5rem 0 1rem; padding: .75rem; }
+.room-key-actions { display: flex; gap: .75rem; flex-wrap: wrap; margin: 1rem 0; }
+.room-key-management { grid-column: 1 / -1; padding: 1rem; }
+.room-key-label { background: white; color: black; width: 90mm; max-width: 100%; text-align: center; padding: 4mm; box-sizing: border-box; }
+.room-key-label svg { width: 100%; height: auto; display: block; }
+.room-key-label strong, .room-key-label small { display: block; }
+@media print {
+  body:has(.room-key-print-overlay) { margin: 0 !important; background: white !important; }
+  body:has(.room-key-print-overlay) > *:not(.room-key-print-overlay) { display: none !important; }
+  body:has(.room-key-print-overlay) * { visibility: hidden !important; }
+  body:has(.room-key-print-overlay) .room-key-print-overlay, body:has(.room-key-print-overlay) .room-key-print-overlay * { visibility: visible !important; }
+  body:has(.room-key-print-overlay) .room-key-print-overlay { display: block !important; position: static !important; inset: auto; background: white; padding: 0; }
+  body:has(.room-key-print-overlay) .room-key-dialog { border: 0; box-shadow: none; padding: 0; width: auto; max-height: none; overflow: visible; }
+  body:has(.room-key-print-overlay) .key-print-controls, body:has(.room-key-print-overlay) .key-print-controls * { display: none !important; }
+}
+.room-key-value { display: block; font-size: 9pt; overflow-wrap: anywhere; color: black; background: white; }

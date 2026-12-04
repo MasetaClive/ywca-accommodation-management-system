@@ -1,0 +1,21 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,rmSync} from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {execFileSync} from 'node:child_process';
+import {DatabaseSync} from 'node:sqlite';
+const script=new URL('../maintenance/activate-customer-reconciliation.mjs',import.meta.url);
+import {fileURLToPath} from 'node:url';
+function fixture(fn){const dir=mkdtempSync(path.join(os.tmpdir(),'ywca-migration-')),file=path.join(dir,'synthetic.db');const db=new DatabaseSync(file);db.exec(`PRAGMA foreign_keys=ON;
+ CREATE TABLE users(id INTEGER PRIMARY KEY);INSERT INTO users VALUES(1);
+ CREATE TABLE bookings(id INTEGER PRIMARY KEY);INSERT INTO bookings VALUES(1);
+ CREATE TABLE payments(id INTEGER PRIMARY KEY,amount REAL);INSERT INTO payments VALUES(1,12.34);
+ CREATE TABLE staff_shifts(id INTEGER PRIMARY KEY);INSERT INTO staff_shifts VALUES(1);
+ CREATE TABLE customer_shift_reports(shift_id INTEGER PRIMARY KEY,snapshot_json TEXT);INSERT INTO customer_shift_reports VALUES(1,'{"unchanged":true}');
+ CREATE TABLE customer_report_payments(payment_id INTEGER PRIMARY KEY,shift_id INTEGER,booking_id INTEGER);INSERT INTO customer_report_payments VALUES(1,1,1);
+ CREATE TABLE audit_logs(id INTEGER PRIMARY KEY,details TEXT);INSERT INTO audit_logs VALUES(1,'historical synthetic evidence');`);db.close();try{fn(file);}finally{rmSync(dir,{recursive:true,force:true});}}
+const run=(file,flag='1')=>execFileSync(process.execPath,[fileURLToPath(script),'--apply'],{env:{...process.env,ACCOMMO_DB_PATH:file,ACCOMMO_ENABLE_CUSTOMER_RECONCILIATION_SCHEMA:flag},stdio:'pipe',encoding:'utf8'});
+test('offline CLI additive migration is repeatable and preserves original rows',()=>fixture(file=>{run(file);run(file);const db=new DatabaseSync(file,{readOnly:true});try{assert.equal(db.prepare('SELECT amount FROM payments').get().amount,12.34);assert.equal(db.prepare('SELECT snapshot_json FROM customer_shift_reports').get().snapshot_json,'{"unchanged":true}');assert.equal(db.prepare('SELECT details FROM audit_logs').get().details,'historical synthetic evidence');assert.equal(db.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE name IN ('customer_reconciliations','customer_reconciliation_members','customer_precision_corrections')").get().n,3);assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(),[]);}finally{db.close();}}));
+test('offline CLI refuses missing explicit activation flag without schema changes',()=>fixture(file=>{assert.throws(()=>run(file,'0'));const db=new DatabaseSync(file,{readOnly:true});try{assert.equal(db.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE name='customer_reconciliations'").get().n,0);}finally{db.close();}}));
+test('missing prerequisite fails closed without a partial additive schema',()=>fixture(file=>{let db=new DatabaseSync(file);db.exec('DROP TABLE audit_logs');db.close();assert.throws(()=>run(file));db=new DatabaseSync(file,{readOnly:true});try{assert.equal(db.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE name='customer_reconciliations'").get().n,0);assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');}finally{db.close();}}));

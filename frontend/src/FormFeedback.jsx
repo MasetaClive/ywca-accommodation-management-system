@@ -1,0 +1,1 @@
+export default function FormFeedback({problem}){return <>{problem.message&&<p role="alert" className="alert alert-error">{problem.message}</p>}{Object.entries(problem.fields||{}).map(([field,message])=><p key={field} id={'form-error-'+field} role="alert" className="alert alert-error">{message}</p>)}</>;}

@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Provenance for owner-reviewed initial source snapshot; no claim of previous Git ancestry",
+  "candidate": "ui-redesign-2026-11-18",
+  "acceptedRepairs": [
+    "F01-F10",
+    "M01-M09",
+    "N01-N04"
+  ],
+  "deferred": "G01-G11",
+  "integration": "export-only; no Sage/Pastel integration",
+  "priorSnapshotFiles": 540,
+  "priorSnapshotManifestSha256": "932b1a3a48095cce274913a8dea4a622d3aabca4ac0040cb0be1b54243a7a334",
+  "businessSourceUnchanged": true,
+  "businessSourceFiles": 56,
+  "qualifiedRuntime": {
+    "node": "22.23.5",
+    "architecture": "x64",
+    "sqlite": "3.54.1"
+  },
+  "evidencePolicy": "Before snapshots, logs, browser traces and synthetic generated credentials stay private outside publication allowlist; no operational files accessed."
+}

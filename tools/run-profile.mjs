@@ -1,0 +1,2 @@
+import fs from 'node:fs';import {fileURLToPath} from 'node:url';
+const name=process.argv[2];if(!['development','staging'].includes(name))throw Error('Select development or staging');const marker=new URL('../profiles/'+name+'.generated.json',import.meta.url);if(!fs.existsSync(marker))throw Error('Run prepare-profile first');process.argv=[process.argv[0],fileURLToPath(new URL('./profile-worker.mjs',import.meta.url)),fileURLToPath(marker)];await import('./profile-worker.mjs');

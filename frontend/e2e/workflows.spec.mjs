@@ -1,0 +1,174 @@
+import {test,expect,login,api,withDb} from './fixtures.mjs';
+const interval=n=>{const start=Date.now()+n*86400000-1000;return {checkInExpectedAt:new Date(start).toISOString(),checkOutExpectedAt:new Date(start+86400000).toISOString()};};
+async function book(page,n=10,roomId=1){const r=await api(page,'/bookings',{roomId,guestName:'Synthetic Browser '+n,source:'manual',...interval(n)});expect(r.status).toBe(201);return r.body.bookingId;}
+test('authentication: invalid credentials, manager login and explicit logout',async({page})=>{
+ await page.goto('/');await page.getByLabel('Email Address').fill('manager@e2e.test');await page.getByLabel('Password',{exact:true}).fill('invalid-synthetic-only');await page.getByRole('button',{name:'Sign In',exact:true}).click();await expect(page.getByText('Invalid email or password.',{exact:true})).toBeVisible();
+ await login(page);await page.getByRole('button',{name:/Log Out/}).click();await expect(page.getByRole('heading',{name:'Sign In',exact:true})).toBeVisible();
+});
+test('matron browser role restrictions and staff management API permissions',async({page})=>{
+ await login(page,'matron');await expect(page.getByRole('button',{name:/Super Administrator/})).toHaveCount(0);
+ expect((await api(page,'/admin/users')).status).toBe(403);expect((await api(page,'/admin/audit-logs/export')).status).toBe(403);
+ await page.getByRole('button',{name:/Log Out/}).click();await expect(page.getByRole('heading',{name:'Sign In',exact:true})).toBeVisible();
+});
+test('Audit Logs render, employee/action filtering and CSV download',async({page})=>{
+ await login(page);await page.getByRole('button',{name:/Super Administrator/}).click();await page.getByRole('button',{name:/Audit Logs/}).click();await expect(page.getByRole('heading',{name:'Staff activity — Africa/Harare'})).toBeVisible();
+ await page.getByLabel('Employee ID',{exact:true}).fill('1');await page.getByLabel('Action',{exact:true}).fill('login-success');await page.getByRole('button',{name:'Apply filters'}).click();await expect(page.locator('tbody').getByText('login-success').first()).toBeVisible();
+ const download=page.waitForEvent('download');await page.getByRole('button',{name:'Download activity CSV'}).click();const d=await download;expect(d.suggestedFilename()).toMatch(/^ywca-activity-.*\.csv$/);const stream=await d.createReadStream();let csv='';for await(const chunk of stream)csv+=chunk;expect(csv).toContain('Africa/Harare');expect(csv).toContain('login-success');
+});
+test('session expiry and revocation reject stale browser sessions',async({page})=>{
+ await login(page);withDb(db=>db.exec("UPDATE staff_sessions SET expires_at='2000-01-01T00:00:00Z' WHERE user_id=1"));expect((await api(page,'/dashboard')).status).toBe(401);
+ await page.evaluate(()=>localStorage.clear());await login(page);withDb(db=>db.exec('DELETE FROM staff_sessions WHERE user_id=1'));expect((await api(page,'/dashboard')).status).toBe(401);
+});
+test('customer validation, registration, room pricing, timestamp booking and existing customer reuse',async({page})=>{
+ await login(page);await page.locator('#stay-start').fill('2030-02-01T12:00');await page.locator('#stay-end').fill('2030-02-02T12:00');await expect(page.getByRole('button',{name:'Select room 102',exact:true})).toBeVisible();await page.getByRole('button',{name:'Save booking',exact:true}).click();await expect(page.locator('.alert-error')).toContainText(/available room/i);await page.getByRole('button',{name:'Select room 102',exact:true}).click();await page.getByRole('button',{name:'Save booking',exact:true}).click();await expect(page.locator('.alert-error')).toContainText(/customer/i);
+ await page.getByRole('button',{name:'Register customer',exact:true}).click();await expect(page.locator('.alert-error')).toContainText(/Complete all six customer details/i);
+ for(const [id,value] of Object.entries({'new-first_name':'Browser','new-surname':'Customer','new-national_id':'E2E-ID-001','new-contact_number':'0700000001','new-nok_name':'Synthetic Kin','new-nok_contact':'0700000002','new-physical-address':'Synthetic browser address'}))await page.locator('#'+id).fill(value);
+ await page.getByRole('button',{name:'Register customer',exact:true}).click();await expect(page.getByText('Selected: Browser Customer',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Select room 102',exact:true}).click();await expect(page.locator('[aria-labelledby="booking-heading"]')).toContainText('Total:');
+ const request=page.waitForResponse(r=>r.url().endsWith('/api/bookings')&&r.request().method()==='POST');await page.getByRole('button',{name:'Save booking',exact:true}).click();expect((await request).status()).toBe(201);
+ const booking=withDb(db=>db.prepare("SELECT * FROM bookings WHERE guest_name='Browser Customer'").get());expect(booking.client_id).toBeTruthy();expect(booking.checked_in_at).toBeNull();expect(booking.check_out_expected_at).toBeTruthy();expect(booking.total_amount).toBe(80);
+ const count=withDb(db=>db.prepare('SELECT count(*) n FROM clients').get().n);await page.getByRole('button',{name:'Choose another customer'}).click();await page.locator('#existing-customer').selectOption(String(booking.client_id));await expect(page.getByText('Selected: Browser Customer',{exact:true})).toBeVisible();expect(withDb(db=>db.prepare('SELECT count(*) n FROM clients').get().n)).toBe(count);
+});
+for(const [index,method] of ['cash','zipit','bank_transfer'].entries())test('payment browser flow: '+method+' pending, verification, receipt and inactive-barcode gate',async({page})=>{
+ await login(page);const id=await book(page,0,index+1);await page.reload();await page.locator('#payment-booking').selectOption(String(id));await page.locator('#payment-method').selectOption(method);await page.locator('#payment-amount').fill(String([50,80,75][index]));
+ if(method!=='cash'){
+  await page.getByRole('button',{name:'Record Payment Transaction'}).click();await expect(page.locator('.alert-error')).toContainText(/reference/i);await page.locator('#payment-ref').fill('E2E-'+method);
+ }
+ const pending=page.waitForResponse(r=>r.url().endsWith('/api/payments')&&r.request().method()==='POST');await page.getByRole('button',{name:'Record Payment Transaction'}).click();const response=await pending;expect(response.status()).toBe(201);const payment=await response.json();
+ expect(withDb(db=>db.prepare('SELECT status FROM payments WHERE id=?').get(payment.paymentId)).status).toBe('pending');await expect(page.locator('.receipt-print-overlay')).toContainText('PENDING VERIFICATION');await expect(page.locator('.receipt-print-overlay')).toContainText('Not an official receipt');await page.getByRole('button',{name:'Close',exact:true}).click();
+ expect((await api(page,'/bookings/'+id+'/check-in',{})).status).toBe(402);
+ await page.getByRole('button',{name:'Verify',exact:true}).click();await expect.poll(()=>withDb(db=>db.prepare('SELECT status FROM payments WHERE id=?').get(payment.paymentId)).status).toBe('verified');
+ expect((await api(page,'/receipts/'+payment.paymentId)).status).toBe(200);await page.getByRole('button',{name:'Print Receipt',exact:true}).click();await expect(page.locator('.receipt-print-overlay')).toContainText('Official Receipt No:');await page.getByRole('button',{name:'Close',exact:true}).click();
+ const gated=await api(page,'/bookings/'+id+'/check-in',{});expect(gated.status).toBe(503);expect(gated.body.message).toMatch(/barcode|key|activation/i);
+ await page.getByRole('button',{name:'Check in selected booking'}).click();await expect(page.getByRole('dialog')).toBeVisible();await page.locator('#room-key-scan').fill('1'.repeat(40));await page.locator('#room-key-scan').press('Enter');await expect(page.getByRole('dialog')).toContainText(/activation|not.*active|not.*available/i);
+});
+test('interval boundaries, concurrent overlap protection, invalid API payloads and payment idempotency',async({page})=>{
+ await login(page);const range=interval(60),payload={roomId:3,guestName:'Concurrent Synthetic',source:'manual',...range};
+ const both=await Promise.all([api(page,'/bookings',payload),api(page,'/bookings',payload)]);expect(both.map(r=>r.status).sort()).toEqual([201,409]);const id=both.find(r=>r.status===201).body.bookingId;
+ expect((await api(page,'/bookings',{...payload,checkInExpectedAt:range.checkOutExpectedAt,checkOutExpectedAt:new Date(Date.parse(range.checkOutExpectedAt)+86400000).toISOString()})).status).toBe(201);
+ expect((await api(page,'/bookings',{roomId:-1})).status).toBe(400);expect((await api(page,'/payments',{bookingId:-1,amount:0,method:'cash'})).status).toBe(400);
+ expect((await api(page,'/payments',{bookingId:id,amount:10,method:'zipit'})).status).toBe(400);
+ const payment={bookingId:id,amount:10,method:'cash',idempotencyKey:'e2e-repeat-one'};const a=await api(page,'/payments',payment),b=await api(page,'/payments',payment);expect(a.status).toBe(201);expect(b.status).toBe(201);expect(b.body.paymentId).toBe(a.body.paymentId);expect(withDb(db=>db.prepare('SELECT count(*) n FROM payments WHERE idempotency_key=?').get('e2e-repeat-one')).n).toBe(1);
+ const unauthorized=await page.evaluate(async()=>{const r=await fetch('/api/dashboard');return r.status;});expect(unauthorized).toBe(401);
+});
+test('pre-barcode eligible legacy checkout and housekeeping readiness in browser',async({page})=>{
+ await login(page);await page.getByText('Current stays and room readiness',{exact:true}).click();await page.getByRole('button',{name:'Check out',exact:true}).click();await expect(page.getByRole('dialog')).toBeVisible();
+ await page.getByRole('button',{name:/Confirm.*checkout|Confirm.*check.out|Complete.*checkout/i}).click();await expect.poll(()=>withDb(db=>db.prepare('SELECT status FROM bookings WHERE id=20').get()).status).toBe('checked-out');
+ expect(withDb(db=>db.prepare('SELECT status,is_clean FROM rooms WHERE id=4').get())).toEqual({status:'cleaning',is_clean:0});expect((await api(page,'/bookings/20/check-out',{})).status).toBe(400);
+ await page.getByRole('button',{name:'Mark cleaned',exact:true}).click();await expect.poll(()=>withDb(db=>db.prepare('SELECT is_clean FROM rooms WHERE id=4').get()).is_clean).toBe(1);
+});
+test('End of Shift browser totals, batch reservation duplicates, authorization and disabled journal export',async({page})=>{
+ await login(page);await page.getByRole('button',{name:/End of Shift/,exact:false}).click();await page.getByRole('button',{name:'Start Shift',exact:true}).click();await expect(page.getByRole('button',{name:'End Active Shift'})).toBeEnabled();
+ const index=await api(page,'/end-of-shift');const shift=index.body.shifts.find(s=>!s.ended_at);expect(shift.staff_user_id).toBe(1);
+ const id=await book(page,80,1);const pay=await api(page,'/payments',{bookingId:id,amount:12.34,method:'cash'});expect((await api(page,'/payments/'+pay.body.paymentId+'/verify',{status:'verified'})).status).toBe(200);
+ await page.getByRole('button',{name:'Refresh',exact:true}).click();await expect(page.locator('.shift-totals')).toContainText('12.34');await page.getByRole('button',{name:'End Active Shift'}).click();
+ await expect(page.getByRole('button',{name:'Prepare Batch',exact:true})).toHaveCount(0);
+ const batch=await api(page,'/end-of-shift/batches',{shiftId:shift.id,product:'sage50'});expect(batch.status).toBe(200);
+ const duplicate=await api(page,'/end-of-shift/batches',{shiftId:shift.id,product:'sage200'});expect(duplicate.status).toBe(409);
+ const batches=(await api(page,'/end-of-shift')).body.batches;expect((await api(page,'/end-of-shift/batches/'+batches[0].id+'/authorize',{})).status).toBe(200);expect((await api(page,'/end-of-shift/batches/'+batches[0].id+'/submit',{})).status).toBe(503);
+ expect((await api(page,'/end-of-shift/journals/'+shift.id+'/download')).status).toBe(503);
+ await expect(page.getByRole('button',{name:'Download Companies CSV'}).first()).toBeVisible();
+});
+
+
+
+
+
+test('manager creates a synthetic staff account in browser; matron cannot create or verify',async({page})=>{
+ await login(page);await page.getByRole('button',{name:/Super Administrator/}).click();await page.getByRole('button',{name:/Staff Users/}).click();await page.getByRole('button',{name:/Add Staff User/}).click();
+ await page.locator('#staffname-input').fill('Synthetic Browser Staff');await page.locator('#staffemail-input').fill('browser-staff@e2e.test');await page.locator('#staffpass-input').fill('Synthetic-Staff-4297!');await page.locator('#staffrole-select').selectOption('matron');
+ await page.getByRole('button',{name:'Create Account',exact:true}).click();await expect(page.getByRole('row').filter({hasText:'browser-staff@e2e.test'})).toContainText('Active');
+ await page.getByRole('button',{name:/Log Out/}).click();await expect(page.getByRole('heading',{name:'Sign In',exact:true})).toBeVisible();await login(page,'matron');expect((await api(page,'/admin/users',{name:'Forbidden Synthetic',email:'forbidden@e2e.test',password:'Synthetic-Forbidden-4297!',role:'manager'})).status).toBe(403);
+ const payment=withDb(db=>db.prepare('SELECT id FROM payments ORDER BY id DESC LIMIT 1').get());expect((await api(page,'/payments/'+payment.id+'/verify',{status:'verified'})).status).toBe(403);
+ const batch=withDb(db=>db.prepare('SELECT id FROM accounting_batches ORDER BY id DESC LIMIT 1').get()||{id:1});expect((await api(page,'/end-of-shift/batches/'+batch.id+'/authorize',{})).status).toBe(403);
+});
+test('security: protected origins are blocked and API data omits password hashes and signing secrets',async({page})=>{
+ await login(page);const body=JSON.stringify((await api(page,'/dashboard')).body);expect(body).not.toContain('password_hash');expect(body).not.toContain('synthetic-e2e-signing-secret-only-4297');expect(body).not.toContain('Synthetic-Manager-4297!');
+ const blocked=await page.evaluate(async()=>{try{await fetch('http://127.0.0.1:4000/api/health');return false;}catch{return true;}});expect(blocked).toBe(true);
+});
+
+test('date/time validation and maintenance exclude unsafe rooms',async({page})=>{
+ await login(page);await page.locator('#stay-start').fill('2030-01-10T12:00');await page.locator('#stay-end').fill('2030-01-09T12:00');await expect(page.getByRole('alert')).toContainText('later check-out');await expect(page.getByRole('button',{name:'Save booking',exact:true})).toBeDisabled();
+ withDb(db=>db.exec('UPDATE rooms SET is_under_maintenance=1 WHERE id=1'));
+ try{
+  await page.locator('#stay-end').fill('2030-01-11T12:00');await expect(page.getByRole('button',{name:'Select room 103',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Select room 101',exact:true})).toHaveCount(0);
+  expect((await api(page,'/bookings',{roomId:1,guestName:'Maintenance Synthetic',source:'manual',checkInExpectedAt:'2030-01-10T12:00:00Z',checkOutExpectedAt:'2030-01-11T12:00:00Z'})).status).toBe(409);
+ }finally{withDb(db=>db.exec('UPDATE rooms SET is_under_maintenance=0 WHERE id=1'));}
+});
+
+test('booking management browser confirms amendments, blocks paid cancellation and refreshes availability', async ({page}) => {
+  await login(page,'matron');
+  const start='2031-06-01T10:00:00Z', end='2031-06-02T10:00:00Z';
+  const makeBooking = async roomId => {
+    const result=await api(page,'/bookings',{roomId,guestName:'Synthetic Manage '+roomId,source:'manual',checkInExpectedAt:start,checkOutExpectedAt:end});
+    expect(result.status).toBe(201);
+    return result.body.bookingId;
+  };
+  const id=await makeBooking(1), blocker=await makeBooking(2);
+  expect((await api(page,'/payments',{bookingId:blocker,amount:10,method:'cash'})).status).toBe(201);
+  await page.reload();
+  await page.getByText('Manage existing bookings',{exact:true}).click();
+  const selection=page.locator('#manage-booking');
+  await selection.selectOption(String(id));
+  let release;
+  const delay=new Promise(resolve=>{release=resolve;});
+  await page.route('http://127.0.0.1:5297/api/bookings/'+id+'/manage',async route=>{await delay;await route.continue();},{times:1});
+  await page.getByRole('button',{name:'Edit Booking',exact:true}).click();
+  try {
+    await expect(page.getByText('Working on booking request…')).toBeVisible();
+    await expect(selection).toBeDisabled();
+  } finally { release(); }
+  const editor=page.getByRole('region',{name:'Edit selected booking'});
+  await editor.getByLabel('Proposed room').selectOption('2');
+  await editor.getByRole('button',{name:'Review Price'}).click();
+  await expect(page.getByText(/overlapping active booking/)).toBeVisible();
+  await editor.getByLabel('Proposed room').selectOption('3');
+  await editor.getByLabel('Proposed checkout').fill('2031-05-31T12:00');
+  await editor.getByRole('button',{name:'Review Price'}).click();
+  await expect(page.getByText(/after check-in/)).toBeVisible();
+  await editor.getByLabel('Proposed checkout').fill('2031-06-03T12:00');
+  const quoteResponse=page.waitForResponse(response=>response.url().endsWith('/api/bookings/'+id+'/amendment-quote'),{timeout:20000});
+  await editor.getByRole('button',{name:'Review Price'}).click();
+  expect((await quoteResponse).status()).toBe(200);
+  await expect(editor.getByText(/New total:.*Change:.*Outstanding:.*Overpayment:/)).toBeVisible();
+  page.once('dialog',dialog=>dialog.dismiss());
+  await editor.getByRole('button',{name:'Save Amendment'}).click();
+  expect(withDb(db=>db.prepare('SELECT booking_revision FROM bookings WHERE id=?').get(id)).booking_revision).toBe(0);
+  page.once('dialog',dialog=>dialog.accept());
+  await editor.getByRole('button',{name:'Save Amendment'}).click();
+  await expect(page.getByText('Booking amended.',{exact:true})).toBeVisible();
+  await selection.selectOption(String(blocker));
+  await page.getByRole('button',{name:'Cancel Booking',exact:true}).click();
+  const cancellation=page.getByRole('region',{name:'Cancel selected booking'});
+  await expect(cancellation.getByText(/Financial history/)).toBeVisible();
+  await expect(cancellation.getByRole('button',{name:'Confirm Cancellation'})).toBeDisabled();
+  await selection.selectOption(String(id));
+  await page.locator('#stay-start').fill('2031-06-01T12:00');
+  await page.locator('#stay-end').fill('2031-06-02T12:00');
+  await expect(page.getByRole('button',{name:'Select room 103',exact:true})).toHaveCount(0);
+  await page.getByRole('button',{name:'Cancel Booking',exact:true}).click();
+  await cancellation.getByRole('button',{name:'Confirm Cancellation'}).click();
+  await expect(page.getByText(/reason of at least 5 characters/)).toBeVisible();
+  await cancellation.getByLabel('Cancellation reason').fill('Synthetic cancellation');
+  page.once('dialog',dialog=>dialog.accept());
+  await cancellation.getByRole('button',{name:'Confirm Cancellation'}).click();
+  await expect(page.getByText(/Booking cancelled. No payment/)).toBeVisible();
+  await expect(page.getByRole('button',{name:'Select room 103',exact:true})).toBeVisible();
+});
+
+test('manager room editor exposes maintenance and protects booking-derived status', async ({page}) => {
+  await login(page);
+  await book(page,170,2);
+  await page.reload();
+  await page.getByRole('button',{name:/Super Administrator/}).click();
+  await page.getByRole('button',{name:/Rooms & Pricing/}).click();
+  const row=page.getByRole('row').filter({hasText:'Room 102'});
+  await expect(row).toContainText('check-in expected');
+  await expect(row.getByRole('button',{name:'Remove',exact:true})).toHaveCount(0);
+  await row.getByRole('button',{name:'Edit Room',exact:true}).click();
+  await expect(page.getByText(/Booking and housekeeping actions set this status/)).toBeVisible();
+  await expect(page.getByLabel('Room Number',{exact:true})).toBeDisabled();
+  await expect(page.getByLabel('Under maintenance',{exact:true})).toBeDisabled();
+  await expect(page.locator('#roomstatus-select')).toHaveCount(0);
+});
+

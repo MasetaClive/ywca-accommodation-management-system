@@ -1,0 +1,2 @@
+# Preserve reviewed source and manifest bytes across Windows checkouts.
+* -text

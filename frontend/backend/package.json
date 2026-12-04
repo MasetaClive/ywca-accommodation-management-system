@@ -1,0 +1,27 @@
+{
+  "name": "accommodation-backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node tests/helpers/start-isolated.mjs",
+    "start": "node scripts/start-release.mjs",
+    "test": "node --test --test-concurrency=1 tests/p0.test.mjs tests/p0f.test.mjs tests/ywca.test.mjs tests/reception.test.mjs tests/booking-migration.test.mjs tests/end-of-shift.test.mjs tests/room-keys.test.mjs tests/legacy-checkout.test.mjs tests/shift-journals.test.mjs tests/pre-barcode-checkout.test.mjs tests/staff-audit.test.mjs tests/lan-deployment.test.mjs tests/local-binding.test.mjs tests/backup-security.test.mjs tests/customer-company.test.mjs tests/admission-audit.test.mjs tests/reconciliation.test.mjs tests/reconciliation-migration.test.mjs tests/manual-financial.test.mjs tests/final-outstanding.test.mjs tests/lan-readiness.test.mjs",
+    "test:credential-rotation": "node --test tests/credential-rotation.test.mjs",
+    "test:isolation": "node tests/isolation-check.mjs",
+    "test:pre-barcode": "node --test tests/pre-barcode-checkout.test.mjs tests/p0.test.mjs tests/p0f.test.mjs tests/ywca.test.mjs tests/reception.test.mjs tests/booking-migration.test.mjs tests/end-of-shift.test.mjs tests/room-keys.test.mjs tests/shift-journals.test.mjs"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.2",
+    "cors": "^2.8.5",
+    "dotenv": "^16.6.1",
+    "express": "^4.22.3",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "zod": "^4.6.6"
+  },
+  "engines": {
+    "node": "22.23.5"
+  }
+}

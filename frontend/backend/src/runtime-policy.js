@@ -1,0 +1,2 @@
+import {readFileSync} from 'node:fs';import {DatabaseSync} from 'node:sqlite';
+export function assertQualifiedRuntime(){const pin=JSON.parse(readFileSync(new URL('./runtime-pin.json',import.meta.url),'utf8'));if(process.versions.node!==pin.node||process.arch!==pin.architecture)throw Error('Use the qualified Node.js '+pin.node+' '+pin.architecture+' runtime.');const probe=new DatabaseSync(':memory:');try{if(probe.prepare('SELECT sqlite_version() version').get().version!==pin.sqlite)throw Error('Embedded SQLite differs from the qualified runtime.');}finally{probe.close();}}

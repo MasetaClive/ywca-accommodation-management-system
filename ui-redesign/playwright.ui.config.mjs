@@ -1,0 +1,2 @@
+import {defineConfig} from '../frontend/node_modules/@playwright/test/index.mjs';import base from '../frontend/playwright.config.mjs';import {fileURLToPath} from 'node:url';
+export default defineConfig({...base,testDir:fileURLToPath(new URL('.',import.meta.url)),testMatch:'ui.spec.mjs',timeout:180000,reporter:[['list'],['json',{outputFile:fileURLToPath(new URL('./ui-results.json',import.meta.url))}]],outputDir:fileURLToPath(new URL('./browser-evidence',import.meta.url)),use:{...base.use,viewport:{width:1440,height:1000}}});

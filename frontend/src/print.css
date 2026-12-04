@@ -1,0 +1,16 @@
+@media print {
+  body * { visibility: hidden; }
+  .receipt-print-overlay, .receipt-print-overlay * { visibility: visible; }
+  .receipt-print-overlay {
+    position: absolute; left: 0; top: 0; width: 100%;
+    padding: 0; font-size: 13px; color: #000;
+    background: #fff;
+  }
+  .no-print, .receipt-print-actions { display: none !important; }
+  .app-layout > aside, .main-header, .sidebar { display: none !important; }
+}
+.receipt-print-warning {display:none;}
+@media print {
+ .receipt-print-overlay:not([data-print-authorized="true"]),.receipt-print-overlay:not([data-print-authorized="true"]) * {display:none!important;visibility:hidden!important;}
+ body:has(.receipt-print-overlay:not([data-print-authorized="true"])) .receipt-print-warning {display:block!important;visibility:visible!important;position:absolute;top:0;left:0;color:#000;background:#fff;}
+}

@@ -1,0 +1,9 @@
+{
+  "name": "development",
+  "syntheticOnly": true,
+  "host": "127.0.0.1",
+  "port": 4231,
+  "frontendPort": 5231,
+  "externalPosting": false,
+  "journalSchema": false
+}

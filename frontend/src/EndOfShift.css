@@ -1,0 +1,12 @@
+.end-of-shift { display: flex; flex-direction: column; gap: 24px; max-width: 1250px; margin: auto; }
+.end-of-shift > .operations-card { padding: 24px; }
+.end-of-shift h2, .end-of-shift h3 { color: #164a48; margin-bottom: 16px; }
+.end-of-shift p { margin: 12px 0; line-height: 1.55; }
+.shift-actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 20px 0; }
+.shift-totals { display: grid; grid-template-columns: repeat(auto-fit,minmax(150px,1fr)); gap: 14px; margin: 20px 0; }
+.shift-totals > div { background: #f0f7f5; border: 1px solid #d4e5df; border-radius: 8px; padding: 18px; }
+.shift-totals span, .shift-totals strong { display: block; }
+.shift-totals strong { font-size: 1.3rem; margin-top: 8px; }
+.end-of-shift td { vertical-align: top; }
+.end-of-shift td .btn { margin: 3px; }
+.batch-detail { background: #f8fafb; padding: 18px; margin-top: 18px; border-radius: 8px; }

@@ -1,0 +1,9 @@
+{
+  "name": "staging",
+  "syntheticOnly": true,
+  "host": "127.0.0.1",
+  "port": 4232,
+  "frontendPort": null,
+  "externalPosting": false,
+  "journalSchema": false
+}

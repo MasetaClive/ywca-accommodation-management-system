@@ -1,0 +1,2 @@
+import {defineConfig} from '../frontend/node_modules/@playwright/test/index.mjs';import base from '../frontend/playwright.config.mjs';
+export default defineConfig({...base,testDir:import.meta.dirname,testMatch:'repairs.spec.mjs',timeout:120000,reporter:[['list'],['json',{outputFile:import.meta.dirname+'/browser-results.json'}]],outputDir:import.meta.dirname+'/browser-artifacts',use:{...base.use,viewport:{width:1440,height:1000},actionTimeout:10000}});

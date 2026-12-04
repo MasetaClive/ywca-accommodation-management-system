@@ -1,0 +1,57 @@
+name: YWCA quality
+on:
+  pull_request:
+    branches: [dev, staging, main]
+  push:
+    branches: [dev, staging, main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows-quality:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6, resolved from official repository
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Qualified portable runtime and SQLite
+        shell: powershell
+        run: ./tools/ci/Bootstrap-Runtime.ps1
+      - name: Discover test OpenSSL
+        shell: powershell
+        run: |
+          $openssl=(Get-Command openssl.exe -ErrorAction SilentlyContinue).Source
+          if(-not $openssl){$openssl='C:\Program Files\Git\usr\bin\openssl.exe'}
+          if(-not (Test-Path -LiteralPath $openssl -PathType Leaf)){throw 'OpenSSL required for isolated trusted HTTPS regression'}
+          'YWCA_TEST_OPENSSL='+$openssl | Add-Content -LiteralPath $env:GITHUB_ENV
+      - name: Verify Microsoft Edge channel
+        shell: powershell
+        run: |
+          $paths=@("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe","$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe")
+          if(-not ($paths | Where-Object {Test-Path -LiteralPath $_})){throw 'Microsoft Edge channel required by qualified browser suites'}
+      - name: Complete synthetic mandatory matrix
+        run: node tools/ci/run.mjs --suite all --install
+      - name: Upload redacted qualification summary only
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: qualification-${{ github.sha }}
+          path: evidence/ci/qualification.json
+          if-no-files-found: error
+          retention-days: 14
+  quality-gate:
+    if: always()
+    needs: windows-quality
+    runs-on: windows-2025
+    permissions: {}
+    steps:
+      - name: Require complete Windows qualification
+        env:
+          RESULT: ${{ needs.windows-quality.result }}
+        shell: powershell
+        run: if($env:RESULT -ne 'success'){throw 'Mandatory Windows quality checks did not pass'}

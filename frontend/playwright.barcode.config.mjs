@@ -1,0 +1,3 @@
+import {defineConfig} from '@playwright/test';import base from './playwright.config.mjs';
+const physical = process.env.YWCA_PHYSICAL_SCAN === '1';
+export default defineConfig({...base,use:{...base.use,...(physical?{channel:process.env.YWCA_PHYSICAL_BROWSER || 'chrome',headless:false}:{})},testMatch:'**/barcodes.spec.mjs',timeout:120000,reporter:[['list'],['html',{outputFolder:physical?'playwright-physical-scanner-report':'playwright-barcode-report',open:'never'}],['json',{outputFile:physical?'test-results/physical-scanner-results.json':'test-results/barcode-e2e-results.json'}]],outputDir:'test-results/barcode-browser'});

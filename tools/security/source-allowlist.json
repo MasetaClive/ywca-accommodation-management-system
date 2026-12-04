@@ -1,0 +1,1066 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Explicit reviewed publication candidate; not approval to commit or publish",
+  "files": [
+    {
+      "path": ".gitattributes",
+      "size": 82,
+      "sha256": "488064ae7a3639d595d610861381c582afe75a8814948ea476961a64b693f71f"
+    },
+    {
+      "path": ".github/workflows/quality.yml",
+      "size": 2347,
+      "sha256": "7bd9846dc9aa38513269429a175a9ceb1c9e43138bdf399a414debcd7376fc58"
+    },
+    {
+      "path": ".github/workflows/release.yml",
+      "size": 4596,
+      "sha256": "cd7951a297a927a14d515825842e46d6040d62012345d182b6041dcc52ce1d79"
+    },
+    {
+      "path": ".github/workflows/security.yml",
+      "size": 931,
+      "sha256": "7b37f95408c2e6f6e61635cc2cd7375ca3ac5c3ae93a1cf2adcbaf09d3306d95"
+    },
+    {
+      "path": ".gitignore",
+      "size": 8905,
+      "sha256": "d4c0ceea77cb30811b9940be3dff077adc27dfc37969a48239d18b6abdb448f8"
+    },
+    {
+      "path": ".node-version",
+      "size": 9,
+      "sha256": "14487ac43226dc0dd624ff22f48e58f8a0ff3a75cdfdce538f1cf2985b98a775"
+    },
+    {
+      "path": "business-audit/browser-notes.spec.mjs",
+      "size": 4005,
+      "sha256": "87231d958b977c91b1dde5278e16d8880127982c295beb736033965af3443190"
+    },
+    {
+      "path": "business-audit/business-logic-audit.test.mjs",
+      "size": 13939,
+      "sha256": "dae1da8a5c2d495a1509e88384b62fbce5fc7be3e182fbf375909a2ab43fbc6c"
+    },
+    {
+      "path": "business-audit/fresh-credentials-audit.test.mjs",
+      "size": 4707,
+      "sha256": "ca3d36f5968a17b55275c84a8d2fa19f62e35dfcc8fdca753a237532802bbc9d"
+    },
+    {
+      "path": "business-audit/legacy-edits.test.mjs",
+      "size": 5040,
+      "sha256": "ea60b4f321fb994549099ff34c6752837055b44e6a714ae28550ee16eebdc407"
+    },
+    {
+      "path": "business-audit/playwright.audit.config.mjs",
+      "size": 479,
+      "sha256": "17590da0e73e24823d854adc3b21b52693e40df21147700556c3928d6d775d3e"
+    },
+    {
+      "path": "business-audit/related-edges.test.mjs",
+      "size": 11168,
+      "sha256": "17ef6ca20b1daedcdb3ed2d324ee1f6c2afafc11f8ab1655cf373dc7aa541063"
+    },
+    {
+      "path": "DEPLOYMENT-AND-ROLLBACK.md",
+      "size": 3611,
+      "sha256": "05d89dbb4b0343d052fb067d78a4c1c41e727eead0f5b07f841e74e0602ab3d6"
+    },
+    {
+      "path": "DEVELOPMENT-AND-STAGING.md",
+      "size": 3505,
+      "sha256": "d9fcfc18fb0bd16305440104ea9ac9baf9080d2fc83bccc7e79879f83d74869e"
+    },
+    {
+      "path": "final-functional-repairs/playwright.config.mjs",
+      "size": 457,
+      "sha256": "a4b458b47a2589b7c1b65565fa9375f07ce6603e7b61380bee2356b7dfbf21a2"
+    },
+    {
+      "path": "final-functional-repairs/repairs.spec.mjs",
+      "size": 28123,
+      "sha256": "2465df628a887e5f22e75f7973c816adbb2d39c0269f1f2dd6ce37a18421d64b"
+    },
+    {
+      "path": "final-functional-repairs/review-check.mjs",
+      "size": 2072,
+      "sha256": "6fe0db8c08e875f634372c36ef2fb13507aea06c8346f04fc159d8cab389574d"
+    },
+    {
+      "path": "final-functional-repairs/run.mjs",
+      "size": 872,
+      "sha256": "b36048ff52543add8513e70fb70f664a285dd8c4d6856b9d649df844523574e5"
+    },
+    {
+      "path": "final-functional-repairs/stop-synthetic-review.ps1",
+      "size": 2411,
+      "sha256": "9010a951d11e5ed12b1149cb6bb7cf12d2cd2188acb58d24ee4e5ac44cc64038"
+    },
+    {
+      "path": "frontend/backend/maintenance/activate-customer-reconciliation.mjs",
+      "size": 1515,
+      "sha256": "664bd4dabdc227e6705381d3fa7cd6f852fd2673cec6092f3df67c5706c507b5"
+    },
+    {
+      "path": "frontend/backend/maintenance/credential-rotation.js",
+      "size": 7030,
+      "sha256": "dc902390f780109080acbfcaecec4d4d9e39d67ae0940890e33c0d5e407e887c"
+    },
+    {
+      "path": "frontend/backend/maintenance/evidence.js",
+      "size": 1853,
+      "sha256": "cffa5a802b188e851ee9f44839eb67eafec762c21721b717f975fa720b2f86f3"
+    },
+    {
+      "path": "frontend/backend/maintenance/initialize-fresh-release.mjs",
+      "size": 3009,
+      "sha256": "c1aaedd9e077efcd937779d8bb20f1e216f561b91ee5eb6fdaf8064b12fc67d0"
+    },
+    {
+      "path": "frontend/backend/maintenance/Initialize-Fresh.ps1",
+      "size": 2874,
+      "sha256": "e1272021d7a662a1c41f75598462619deee586206d030e7c6c1a95e6259a55d6"
+    },
+    {
+      "path": "frontend/backend/maintenance/Prepare-CredentialRotation.ps1",
+      "size": 2792,
+      "sha256": "b20eefeed8349384d82d038fb3893d7c44a8043f2c889ac3968f2bc0fb02e4b9"
+    },
+    {
+      "path": "frontend/backend/maintenance/Prepare-EvidenceArchive.ps1",
+      "size": 6024,
+      "sha256": "912ae6ce6e0b48525658109d9e82885c9fef1612538b179e9d8c5af73ec3534e"
+    },
+    {
+      "path": "frontend/backend/maintenance/ROTATION_RUNBOOK.md",
+      "size": 10370,
+      "sha256": "5e6a279c0f053089e413f8df971db5e9a03838ff65801a4befc23ba4d8da2275"
+    },
+    {
+      "path": "frontend/backend/maintenance/stage-evidence.mjs",
+      "size": 1151,
+      "sha256": "e711f662e7291711c7c3faa532d470d1537e5698d3ee8cc6ebc38edf761434d2"
+    },
+    {
+      "path": "frontend/backend/maintenance/stage-rotation.mjs",
+      "size": 726,
+      "sha256": "47932a8641a2578bfa24017f437f870981e9d7c82598c792e10ae09d91c4c25f"
+    },
+    {
+      "path": "frontend/backend/package-lock.json",
+      "size": 38702,
+      "sha256": "6d2e79e07bf8d5938cc1701d8509d89c7975d2200e4bdc511a05ff2dc46f993d"
+    },
+    {
+      "path": "frontend/backend/package.json",
+      "size": 1588,
+      "sha256": "9163c0f3a872b545ac034311678d7ffaba15a2ec553b761ac0ba10f1d0669228"
+    },
+    {
+      "path": "frontend/backend/scripts/run-lan.mjs",
+      "size": 641,
+      "sha256": "a58a717f4560f1ac5b8dd16e4de6e621b1c9f813c1e8394b76c1d8f756b03dad"
+    },
+    {
+      "path": "frontend/backend/scripts/sqlite-maintenance.mjs",
+      "size": 2348,
+      "sha256": "e8c5fe59b532f36f7e77cc2cb8ffa3ad8908920e5b2e67bb3215173d4e003ffc"
+    },
+    {
+      "path": "frontend/backend/scripts/start-release.mjs",
+      "size": 2613,
+      "sha256": "064950bfb071e8ca62f9d4c953d6761c68d896f2f9a642e488dffbae189922e0"
+    },
+    {
+      "path": "frontend/backend/src/accounting/adapters/sage200.js",
+      "size": 543,
+      "sha256": "b2c36b2a130ab4f6d87d3ceb32341702c1527e9642c70c908c8c5b008df9b81b"
+    },
+    {
+      "path": "frontend/backend/src/accounting/adapters/sage50-csv.js",
+      "size": 4425,
+      "sha256": "d027dd610133213d6cddf5bf881ec739b83c64bc66fa1cf96ac4959da6532ab5"
+    },
+    {
+      "path": "frontend/backend/src/accounting/adapters/sage50.js",
+      "size": 492,
+      "sha256": "2dbdf9ec99ddcea6eda84ce926b50fe5b85813ad7ee205d58eb8fe2bfeb78fbe"
+    },
+    {
+      "path": "frontend/backend/src/accounting/journals.js",
+      "size": 12408,
+      "sha256": "45ab078342f7f73ac237d49726479f916b3f3d6e4fe2fce89f01351a90ef0571"
+    },
+    {
+      "path": "frontend/backend/src/accounting/router.js",
+      "size": 7518,
+      "sha256": "61e437246023480f966c5f658b58fc052a4453cf7aa2b224f48b4672efb1c395"
+    },
+    {
+      "path": "frontend/backend/src/accounting/schema.js",
+      "size": 3030,
+      "sha256": "62da25fc3830fc0aec382b0fcf7f5c35007842d6e1431a05830d3883453c5f1b"
+    },
+    {
+      "path": "frontend/backend/src/accounting/service.js",
+      "size": 8786,
+      "sha256": "f8c11eafb566c93af1a7623ed344dbf64a51febe3d1b8934ee589efd07c75251"
+    },
+    {
+      "path": "frontend/backend/src/admission-policy.js",
+      "size": 1041,
+      "sha256": "fc42e7e3a1e8e3b9aa7008575ed70334775ea280c25b1c20c8209affbb3bb8d7"
+    },
+    {
+      "path": "frontend/backend/src/auth.js",
+      "size": 5114,
+      "sha256": "f31f3a79ec8b3071042821bdc55226a6514a222514ced229fc182a25790abea2"
+    },
+    {
+      "path": "frontend/backend/src/backup-destination.js",
+      "size": 4625,
+      "sha256": "5c65c53bfc0c203dd209e15f13d4bf61cdfe9c336b7d56a81ec22481448db4ae"
+    },
+    {
+      "path": "frontend/backend/src/customer-reports.js",
+      "size": 7856,
+      "sha256": "2a25810c75c9df97599fda6c2da9f3b00f816d9c039087a77d3f3e9f18c198b8"
+    },
+    {
+      "path": "frontend/backend/src/customer-types.js",
+      "size": 6062,
+      "sha256": "b0bf2453c3f657575c2220619a5b4b295461a42bd922fb2a80e2689630da7284"
+    },
+    {
+      "path": "frontend/backend/src/db.js",
+      "size": 14118,
+      "sha256": "9d7869924623b4ad1b1ca5c94bb9a987dcacb924547c5dfc645db8322a42c559"
+    },
+    {
+      "path": "frontend/backend/src/deployment.js",
+      "size": 3238,
+      "sha256": "dc95b39f75b1c6df65261f0b175520ad672df11011797e62bae7088957c691b5"
+    },
+    {
+      "path": "frontend/backend/src/financial-reports.js",
+      "size": 4349,
+      "sha256": "9000fdf4b1304f9bf33e3fbf08cfd239a21b6eafa79ab842ffb5321a785ac778"
+    },
+    {
+      "path": "frontend/backend/src/money.js",
+      "size": 1077,
+      "sha256": "fab943c33be01e366247b68909cc23350f337bfeb0d65c665712c6000a5b4395"
+    },
+    {
+      "path": "frontend/backend/src/network-policy.js",
+      "size": 710,
+      "sha256": "c4a07dd46c45da3ad791e6c540d009ae6cff04e7d34ace1ba148e9d3bd9125cb"
+    },
+    {
+      "path": "frontend/backend/src/pre-barcode-checkout.js",
+      "size": 4288,
+      "sha256": "8e5533d684391d8d4a85672aef11a10aba7cfc4043aebb501b1df2f1106f0ce1"
+    },
+    {
+      "path": "frontend/backend/src/protected-config.js",
+      "size": 1828,
+      "sha256": "0e42554033f2d624e7e7914e71bd3cf0f2195a534a545b12e189b56dc2e6a5e3"
+    },
+    {
+      "path": "frontend/backend/src/reconciliation.js",
+      "size": 15751,
+      "sha256": "5fd6b51c12d1d1561a86b469d1c59e9bebcdc6d04484468a934818bcede4f5f3"
+    },
+    {
+      "path": "frontend/backend/src/room-keys.js",
+      "size": 10645,
+      "sha256": "a61f88c12f5f02cc029726ad7d979c6bdbebcc79a0a5cec448d1db18d2c4d485"
+    },
+    {
+      "path": "frontend/backend/src/runtime-pin.json",
+      "size": 116,
+      "sha256": "c78e2104a195248cd04ced94e04c15656d13310572a7f48ee930cdaa309475f2"
+    },
+    {
+      "path": "frontend/backend/src/runtime-policy.js",
+      "size": 581,
+      "sha256": "4631f46ac74a135432761333eb67cced894a57cac9914b35a102ee341b5c6042"
+    },
+    {
+      "path": "frontend/backend/src/server.js",
+      "size": 109584,
+      "sha256": "dcbccef0f5e522ebcbcbebfc8c406438c57985edeef12ef362a5ea9a188459d5"
+    },
+    {
+      "path": "frontend/backend/src/sqlite-backup.js",
+      "size": 2997,
+      "sha256": "3ce1057c062ffd6ffee72e77e8d96a6133343298e44df78c827e5849a53deb74"
+    },
+    {
+      "path": "frontend/backend/src/staff-password.js",
+      "size": 245,
+      "sha256": "34e15457cecc74be7a186566cbd55de85ae6b6ff461c3d92d2f22029604cf28c"
+    },
+    {
+      "path": "frontend/backend/src/tls-policy.js",
+      "size": 1505,
+      "sha256": "5f85ad55270b0b47b8b4a244604fb43e7ecb1d5e12d1f884962c63581c9d6ea5"
+    },
+    {
+      "path": "frontend/backend/tests/admission-audit.test.mjs",
+      "size": 11964,
+      "sha256": "5cd11dda98fd9b2ba9b0ca1e0c854958fb0ba59e77f8ce7bc572800cec448db0"
+    },
+    {
+      "path": "frontend/backend/tests/backup-security.test.mjs",
+      "size": 4352,
+      "sha256": "77f84203a26fd960709c414488588da957a2e384b8515edf0d2f6102114eba66"
+    },
+    {
+      "path": "frontend/backend/tests/booking-migration.test.mjs",
+      "size": 2708,
+      "sha256": "fadc4e5dccfc6ce86a67abe4c544c80e7032599b481bc8e8c80fb9a2cd9cb5ba"
+    },
+    {
+      "path": "frontend/backend/tests/credential-rotation.test.mjs",
+      "size": 9441,
+      "sha256": "d65c3be337ac1a97ec656c06291b60acd010861237a227e8d13043ef7768df62"
+    },
+    {
+      "path": "frontend/backend/tests/customer-company.test.mjs",
+      "size": 17257,
+      "sha256": "b12deb6344c5a1d440caaea21647bc1519a98b36ef8269faf92fe442f3868627"
+    },
+    {
+      "path": "frontend/backend/tests/end-of-shift.test.mjs",
+      "size": 11634,
+      "sha256": "a09adc6586afd1005f3b1e5b33bf15928f125038120225cedf84ce476f3c889a"
+    },
+    {
+      "path": "frontend/backend/tests/evidence-archive.test.mjs",
+      "size": 1576,
+      "sha256": "d8c6916a35a63f33dbf357ce137387a737b6cf0e41dd20b1879aae3432c9198a"
+    },
+    {
+      "path": "frontend/backend/tests/evidence-wrapper.test.ps1",
+      "size": 3418,
+      "sha256": "2edd5c6e303fd0e1874b06ba6b06cc72e61b07995ec1c0551d262b5c7488509b"
+    },
+    {
+      "path": "frontend/backend/tests/final-outstanding.test.mjs",
+      "size": 2465,
+      "sha256": "c373117215d64a03f0c6ec0da49ef3a1d080476b7d96d02727ec101245d3ed22"
+    },
+    {
+      "path": "frontend/backend/tests/helpers/db-isolation.mjs",
+      "size": 5897,
+      "sha256": "a7925a3332e2a8c06acba8ad6c022d3da9757ae96b30a99a3d5ed06a80b2adb7"
+    },
+    {
+      "path": "frontend/backend/tests/helpers/graceful-spawn.mjs",
+      "size": 947,
+      "sha256": "17284d403624a9cf42d36b538e4e937ae269b5868eb6b276789fa5308165acfa"
+    },
+    {
+      "path": "frontend/backend/tests/helpers/graceful-worker.mjs",
+      "size": 1067,
+      "sha256": "01fec3ff403e58eacc93ae0fcc2ed91cb798f5d8dbe479430829c95f293aa0ce"
+    },
+    {
+      "path": "frontend/backend/tests/helpers/private-directory.mjs",
+      "size": 569,
+      "sha256": "6a5fcef71cb9feb664623e8f51dda9b8ae2716af87ffc91339bd437a5b14a33f"
+    },
+    {
+      "path": "frontend/backend/tests/helpers/room-key-fixtures.mjs",
+      "size": 1514,
+      "sha256": "4a93470d4aab482d59aeff4aff3efeffec6bd72397721586c7b32f2bcbddeb51"
+    },
+    {
+      "path": "frontend/backend/tests/helpers/start-isolated.mjs",
+      "size": 311,
+      "sha256": "dafa594bc5b3e872939af82276b24d4406957aef9dadcaa4bd9e609e987e3418"
+    },
+    {
+      "path": "frontend/backend/tests/helpers/tls-fixture.mjs",
+      "size": 827,
+      "sha256": "ecc6ff9a027e12b8e2eed5768cbea9309f92d6fe3232a85841a8c4a2e772c623"
+    },
+    {
+      "path": "frontend/backend/tests/isolation-check.mjs",
+      "size": 4890,
+      "sha256": "9bdd438f1d6c52f58fcbdce1cfebd7e130397850e958ff3a8bc6bdad35a5606f"
+    },
+    {
+      "path": "frontend/backend/tests/lan-deployment.test.mjs",
+      "size": 9154,
+      "sha256": "2fb9cc9777ebebe1becf64f7e85a1815e71407437e0964296c1cfc8ed69fb9aa"
+    },
+    {
+      "path": "frontend/backend/tests/lan-readiness.test.mjs",
+      "size": 5113,
+      "sha256": "55a1c39a999a0462066045b86a4a1e2ed676802e8cade30ea1e6534e1dcfd12f"
+    },
+    {
+      "path": "frontend/backend/tests/legacy-checkout.test.mjs",
+      "size": 14613,
+      "sha256": "783e9dd682006a81700dda6dc239ac3eeb97ba1e39df806d7c74e8c2bb7df0cc"
+    },
+    {
+      "path": "frontend/backend/tests/local-binding.test.mjs",
+      "size": 3792,
+      "sha256": "a126fdb7ee3a00e4e660b8ca0910994e032d30f2bccddaa21cb3b6d2c15ed683"
+    },
+    {
+      "path": "frontend/backend/tests/manual-financial.test.mjs",
+      "size": 2514,
+      "sha256": "2624ac1a9032a1861cea0acbaea0d51164bd20e388b6ed6b12ebecf907d87f53"
+    },
+    {
+      "path": "frontend/backend/tests/p0.test.mjs",
+      "size": 8775,
+      "sha256": "be548544e53bd72f333d956f55987d7068a42dae271cb43fd8fda90c3f7d6f2f"
+    },
+    {
+      "path": "frontend/backend/tests/p0f.test.mjs",
+      "size": 10170,
+      "sha256": "4c9216f7f88a718baa445aae47cd09ac95903917a842f83b93100730280e6811"
+    },
+    {
+      "path": "frontend/backend/tests/pre-barcode-checkout.test.mjs",
+      "size": 12180,
+      "sha256": "1ca0b42ed21ba4c0d25ab10092f226c85031043da5fd7c9823c37704d5643ae0"
+    },
+    {
+      "path": "frontend/backend/tests/reception.test.mjs",
+      "size": 22576,
+      "sha256": "3bbe809679af8100a4bf3a7f909d60fda1cc1e0f5156f2a40a6de2d883dbaf0e"
+    },
+    {
+      "path": "frontend/backend/tests/reconciliation-migration.test.mjs",
+      "size": 3185,
+      "sha256": "ae66d0c3c0a3e3b60fc37270108ea38be2bf9b3bc034d9c8cbe0d80f1876e8d2"
+    },
+    {
+      "path": "frontend/backend/tests/reconciliation.test.mjs",
+      "size": 17115,
+      "sha256": "fff1f6790d1da2a7ccb5dd3dc18f88646bdfaf7e8546c68bc583221ce90e3421"
+    },
+    {
+      "path": "frontend/backend/tests/room-keys.test.mjs",
+      "size": 17576,
+      "sha256": "cd29ed13ecd62bdb910c609901ee293a7a2636935a0c59557d180516f114ac04"
+    },
+    {
+      "path": "frontend/backend/tests/shift-journals.test.mjs",
+      "size": 14527,
+      "sha256": "4e3a774ca382bf1950a8a8b6c5abb6d8af4991a96c546d58160e9a99b2457570"
+    },
+    {
+      "path": "frontend/backend/tests/staff-audit.test.mjs",
+      "size": 7366,
+      "sha256": "7aa54dec41aa200f142d2f950126ddf181b859ad2ed883765fdf2d8badd52db0"
+    },
+    {
+      "path": "frontend/backend/tests/ywca.test.mjs",
+      "size": 10284,
+      "sha256": "195a6ff7c0fa5474ebd3dfba46b85cbc368747f92a25d5daa65af0b7bf427c38"
+    },
+    {
+      "path": "frontend/deploy/windows/Enter-YwcaMaintenance.ps1",
+      "size": 1683,
+      "sha256": "9a543edbb10748384cfbbc6a254e4f274b06ce25cfc4ffd7c12af6d313144cd1"
+    },
+    {
+      "path": "frontend/deploy/windows/operations-policy.example.json",
+      "size": 206,
+      "sha256": "4d1c8dc7716af25e9e8ccd8909bb7eb7daa3c1991039f66ff24d7111dee60ac8"
+    },
+    {
+      "path": "frontend/deploy/windows/operations.mjs",
+      "size": 15777,
+      "sha256": "bdfcfa46b4e7b68ca782e6f02363aceb6f650fc29c6eb49b1e578783416705cb"
+    },
+    {
+      "path": "frontend/deploy/windows/operations.test.mjs",
+      "size": 11506,
+      "sha256": "193b280e3e0a67c8b82896e58dfc1f00cc984b457d53a5a8469e370d20c7101d"
+    },
+    {
+      "path": "frontend/deploy/windows/PRODUCTION_ACCEPTANCE_CHECKLIST.md",
+      "size": 3246,
+      "sha256": "66f1489b4fb866ed84244d9f2f4df17115372fe694f193214c1cef857d915b9a"
+    },
+    {
+      "path": "frontend/deploy/windows/Register-YwcaTasks.ps1",
+      "size": 4036,
+      "sha256": "74c0743ab94e87be8ebfb369c460240eef2a21547ecd0f1dcd4a26826e171385"
+    },
+    {
+      "path": "frontend/deploy/windows/Test-YwcaPowerShell.ps1",
+      "size": 1933,
+      "sha256": "02d7a6292ab3c6273bf078c6d6dc7825c777b7896aeeeae835ad033b5b375721"
+    },
+    {
+      "path": "frontend/deploy/windows/Uninstall-YwcaTasks.ps1",
+      "size": 1865,
+      "sha256": "6cfbe822b52890f81d534ce0eb8113880eb93d65e0f24878d1498bcfa8fd5659"
+    },
+    {
+      "path": "frontend/deploy/windows/verify-runtime.mjs",
+      "size": 137,
+      "sha256": "df2a21db4fae26becd65a6a6d80e5887d7cb4738095697016c92dc0339b256a0"
+    },
+    {
+      "path": "frontend/deploy/windows/WINDOWS_PRODUCTION_OPERATIONS.md",
+      "size": 11405,
+      "sha256": "ab6f8e3053f29259fa03f08e8649612f9dd9df336f6a3a9e211da76d6d1deb2d"
+    },
+    {
+      "path": "frontend/deploy/windows/Ywca-Common.ps1",
+      "size": 2036,
+      "sha256": "2599f75bf0e16ff5a65ce9c4bf95de003e1b045e8896322fb536a403a4cfc401"
+    },
+    {
+      "path": "frontend/e2e/backend-worker.mjs",
+      "size": 412,
+      "sha256": "1313d603d7d3b3196fedcb7ee17a982ab5ad59c4e81205247e9934c6ac0697cc"
+    },
+    {
+      "path": "frontend/e2e/BARCODE_COMPLETION_REPORT.md",
+      "size": 9310,
+      "sha256": "d5853c5e612aece1a120047557b7375386aa2473353fc5c1b1e158237056578b"
+    },
+    {
+      "path": "frontend/e2e/barcodes.spec.mjs",
+      "size": 15173,
+      "sha256": "7c0a5167a98afed08d9b39bb51447655004b0062ac2a1a5f70e355aaa10d2f61"
+    },
+    {
+      "path": "frontend/e2e/fixtures.mjs",
+      "size": 2595,
+      "sha256": "2da42c64ec0b860debfe193de221f117744ef683771fa577f7ccdb7a2ee4454d"
+    },
+    {
+      "path": "frontend/e2e/operationalSnapshot.mjs",
+      "size": 203,
+      "sha256": "fd3c400b56b26bbbb54f699bf7a18410457095b569287bb142be2ff26ece4cf2"
+    },
+    {
+      "path": "frontend/e2e/README.md",
+      "size": 4645,
+      "sha256": "e4c99692b9c4084809789c3dded8e4551904d3c111a38e446e005961cfbf6e19"
+    },
+    {
+      "path": "frontend/e2e/run.mjs",
+      "size": 5401,
+      "sha256": "1a18304a8dbbbfeb2a7ee7ee121810f61276f2f56359bfd2969f54494d78e81e"
+    },
+    {
+      "path": "frontend/e2e/TEST_REPORT.md",
+      "size": 7530,
+      "sha256": "7c3f30141a1f0762f86c6f4e6f80ba8cec0252d6bd98b25d135638d52336438a"
+    },
+    {
+      "path": "frontend/e2e/verify-operational.mjs",
+      "size": 90,
+      "sha256": "0ce0a33418175fe91a77270ef82f042ed98c92495196f44095728e7afded98d9"
+    },
+    {
+      "path": "frontend/e2e/workflows.spec.mjs",
+      "size": 19938,
+      "sha256": "72ac0cdd7d09a5617e8734870c8dabd1b0797db8abd9e55e8b5364f778105dac"
+    },
+    {
+      "path": "frontend/eslint.config.js",
+      "size": 579,
+      "sha256": "93f5d1a4dbd3ec043622365d91481ded1a4f16bc3f8d61688945546797aa55fe"
+    },
+    {
+      "path": "frontend/index.html",
+      "size": 360,
+      "sha256": "67b571f16b69fd5e27feab5053d062dfae38e97ddb820f26881f05374582d2d7"
+    },
+    {
+      "path": "frontend/package-lock.json",
+      "size": 92158,
+      "sha256": "1d024f55c05350b27750ed7c2f3a3e37be4b308a95c35562b181595cd394ec9f"
+    },
+    {
+      "path": "frontend/package.json",
+      "size": 1078,
+      "sha256": "8807eb089e1e6bdfb7f6e6cd4c666ae0bae37835cb41e4ff466715c73b2b76ae"
+    },
+    {
+      "path": "frontend/playwright.barcode.config.mjs",
+      "size": 629,
+      "sha256": "498e71ff4c4f5d348b1859663a9094dd8cd7fe63b4b942d0c5e65e00aea47528"
+    },
+    {
+      "path": "frontend/playwright.config.mjs",
+      "size": 536,
+      "sha256": "f7169111ead8437d0f75e4d58d3417690a019ed8a6386dc3011239e1e0b5e8a4"
+    },
+    {
+      "path": "frontend/public/favicon.svg",
+      "size": 9522,
+      "sha256": "61bc9a161de58248288e6905425d7180f0624c2865007b97d763fdac12043a66"
+    },
+    {
+      "path": "frontend/public/icons.svg",
+      "size": 5031,
+      "sha256": "b45fa506195cfcdef406ba9f0c77b36ddc1a7c224040926ec70abc2fdea7b93a"
+    },
+    {
+      "path": "frontend/src/App.css",
+      "size": 24696,
+      "sha256": "491cb0c8792550209c6788f89e3faaae87b7650b1c92b813109102d5c0bcded4"
+    },
+    {
+      "path": "frontend/src/App.jsx",
+      "size": 164933,
+      "sha256": "a9b4daf1c53771697f953fb0e7fd0a5384e8c89c129a0a278fd1dc543c91d164"
+    },
+    {
+      "path": "frontend/src/assets/hero.png",
+      "size": 13057,
+      "sha256": "881ffbcaafc212e49addad08846a5b82761355fa20624253af3477ba33262c5c"
+    },
+    {
+      "path": "frontend/src/assets/react.svg",
+      "size": 4126,
+      "sha256": "35ef61ed53b323ae94a16a8ec659b3d0af3880698791133f23b084085ab1c2e5"
+    },
+    {
+      "path": "frontend/src/assets/vite.svg",
+      "size": 8709,
+      "sha256": "5be21acd42eb7b896e517f4e0f0f11eb5c5d9e54fbbcebe9453f033008fcca6f"
+    },
+    {
+      "path": "frontend/src/BookingManagement.jsx",
+      "size": 7193,
+      "sha256": "065d4592195142995e0add19a7b435a574442ffb625e984b4af0891a89009865"
+    },
+    {
+      "path": "frontend/src/checkInAvailability.js",
+      "size": 1251,
+      "sha256": "bf3ca3648439b9abc5f99bbf1c56ad4963391a5721529fdd9310d6a39a6396c8"
+    },
+    {
+      "path": "frontend/src/EndOfShift.css",
+      "size": 883,
+      "sha256": "069da0e85a4c1effb7f4c23d26af2f3eaa6cd8311156117209ae0ef1491cc23a"
+    },
+    {
+      "path": "frontend/src/EndOfShift.jsx",
+      "size": 15036,
+      "sha256": "29548c5fd48d28bd3b81b8c8c3eed3d06df06fd4d065f19aa4ab445ab75e7635"
+    },
+    {
+      "path": "frontend/src/FormFeedback.jsx",
+      "size": 307,
+      "sha256": "d3737f1c5df3bab10bf318775d72d972352c02db68cac8907f1c948d3093ef23"
+    },
+    {
+      "path": "frontend/src/g.js",
+      "size": 474,
+      "sha256": "fe7a642351f6ec4db409c8c3c33d0ee23cb4eac34d4484c723bc755919cd26b0"
+    },
+    {
+      "path": "frontend/src/index.css",
+      "size": 235,
+      "sha256": "81605587201b523221b2d8415522300599e97f86871f79f1e711c5f48ccaf131"
+    },
+    {
+      "path": "frontend/src/journalDownload.js",
+      "size": 575,
+      "sha256": "716bffd39cd2c50a8fc0b2327a1eae2c319c9c93fe8f01c539b4eb1da22617d0"
+    },
+    {
+      "path": "frontend/src/main.jsx",
+      "size": 229,
+      "sha256": "4b4b864dbe45253425d0c925337180ec07e204295179f80f59551216f466f618"
+    },
+    {
+      "path": "frontend/src/modalFocus.js",
+      "size": 1032,
+      "sha256": "ef0470ef225ea6cfd6ad1307d37aafdb6244163ddd221121c4ad4b0fc40bd30f"
+    },
+    {
+      "path": "frontend/src/print.css",
+      "size": 871,
+      "sha256": "d145b163d6e24a14b5783f17a023245abf859ffe9d19fa5adb674a6c156f7e60"
+    },
+    {
+      "path": "frontend/src/refreshLoop.js",
+      "size": 715,
+      "sha256": "324d1f81dfb51d262139a1b0ab2fc0c562fca88dda6e3f993f2631ddfbfbcea4"
+    },
+    {
+      "path": "frontend/src/requestScope.js",
+      "size": 580,
+      "sha256": "cd3417750e7fd7ae9efbb8c1876172675b64194764469b68de4ec8eb57f148bc"
+    },
+    {
+      "path": "frontend/src/RoomKeyManagement.jsx",
+      "size": 6303,
+      "sha256": "754d804c592a3c052403210d53d86aba7923df96d65727dd607fa19e38cdd508"
+    },
+    {
+      "path": "frontend/src/RoomKeys.css",
+      "size": 1909,
+      "sha256": "6f319c09feeae65274307601eb468fd410ed09fa7042ce610f5f3edd0c185444"
+    },
+    {
+      "path": "frontend/src/roomKeyScan.js",
+      "size": 1786,
+      "sha256": "5183c995c86b3bbb0b8d5008e9dce33d0b8e71da522359499e9d09f1d65188b1"
+    },
+    {
+      "path": "frontend/src/RoomKeyScanDialog.jsx",
+      "size": 3912,
+      "sha256": "7050f5846c8d2d091cef408bd141b178bf95f4746e3773808975d89005ba88f3"
+    },
+    {
+      "path": "frontend/src/staffValidation.js",
+      "size": 1050,
+      "sha256": "bb7d1db640a73787397ef31851c42ed9bd5db1f512725be463691ec9641d7200"
+    },
+    {
+      "path": "frontend/src/ui-theme.css",
+      "size": 21142,
+      "sha256": "4ceaaf02d967e3169f48b8e287c626f2a07cdfff72b8f826fe98163570d83522"
+    },
+    {
+      "path": "frontend/src/useBoundedRefresh.js",
+      "size": 721,
+      "sha256": "53defbf4d3a6f00a44a8de45e05470f4cb146c3b7b7240ff7c8c69045eaaa48a"
+    },
+    {
+      "path": "frontend/tests/bounded-refresh.test.mjs",
+      "size": 2792,
+      "sha256": "fba611a9d83e43f2ed58bcfdb576617a0a43b83c52b9013058905a1385f9b288"
+    },
+    {
+      "path": "frontend/tests/check-in-availability.test.mjs",
+      "size": 1602,
+      "sha256": "cbed6bd14400510870d0e01a69a6861a0fe0a31a86de5cd8ff2a7ad333e1ae3b"
+    },
+    {
+      "path": "frontend/tests/customer-booking.test.mjs",
+      "size": 14258,
+      "sha256": "251e1b5abd2f79ff6695f27e120115d0e77254e577c68747676c2a2ae1564719"
+    },
+    {
+      "path": "frontend/tests/e2e-isolation.test.mjs",
+      "size": 746,
+      "sha256": "dc4302f86d03d4a4b4fca6cf49933ddd30ec7506e70946ce79fbdc653f7d94db"
+    },
+    {
+      "path": "frontend/tests/final-session.test.mjs",
+      "size": 2417,
+      "sha256": "00df2b0724e06db21f5446e37a937ed4bb5ed4cbd8392b7e1e9e9de245e5c8b7"
+    },
+    {
+      "path": "frontend/tests/journal-download.test.mjs",
+      "size": 866,
+      "sha256": "5ae91acd6184a51e9cb000e6c51798dfff82e2831ad36d250fded8d0e79526ad"
+    },
+    {
+      "path": "frontend/tests/legacy-checkout.test.mjs",
+      "size": 2330,
+      "sha256": "d3f8caa0062bcc2835ca420c620a5ba8d115b17de364ebd79655e1b2805f4f9b"
+    },
+    {
+      "path": "frontend/tests/login-payload.test.mjs",
+      "size": 3175,
+      "sha256": "50e4610648a0e0400a553388aaac9dd4947866c33687cb59d3d962659eea9055"
+    },
+    {
+      "path": "frontend/tests/room-key-scanning.test.mjs",
+      "size": 3948,
+      "sha256": "389dcd296b8895f732ff3f4517c048c3cb24e90bb666515a3c2bc785f75138a1"
+    },
+    {
+      "path": "frontend/tests/staff-validation.test.mjs",
+      "size": 1366,
+      "sha256": "45c2328d2beae217fe448b70336c6902b5ce42acc6a37104488d095c361aae77"
+    },
+    {
+      "path": "frontend/vite.config.js",
+      "size": 251,
+      "sha256": "25cd4b9f9bf9ab95d3b188e722f9a018844faff327c8dba6e6a881896a5ec5d3"
+    },
+    {
+      "path": "frontend/vite.e2e.config.mjs",
+      "size": 251,
+      "sha256": "68d0d484b1f595bba6b2e99ba45915004c8f5cf6d3ad44c9128f6ab255f884cd"
+    },
+    {
+      "path": "lan-readiness-repairs/lan.spec.mjs",
+      "size": 14981,
+      "sha256": "11f95f3d25039b6e8a5396f113cd6fa48ade4417225c78a20a085f35fdc20211"
+    },
+    {
+      "path": "lan-readiness-repairs/playwright.config.mjs",
+      "size": 761,
+      "sha256": "afcd1e0b0198b0e1234387c26146b56697b62c049d6b7d1b1f38158537bbb58a"
+    },
+    {
+      "path": "lan-readiness-repairs/run-https.mjs",
+      "size": 6959,
+      "sha256": "638caa3b0bca85e08deacd8f4a3d1dba63e0df13ce6203e8c83cbce47a92d49d"
+    },
+    {
+      "path": "lan-readiness-repairs/tls-worker.mjs",
+      "size": 321,
+      "sha256": "420185bc13d5d77a0b60297722acc0a914cebc06db525da57c08add4efa2a8c4"
+    },
+    {
+      "path": "manual-acceptance-repairs/manual.spec.mjs",
+      "size": 7986,
+      "sha256": "ecdcc4d688f0fa2fad965b23de8c62d9c2afa14dd3d3f83948b502e8295da91e"
+    },
+    {
+      "path": "manual-acceptance-repairs/playwright.config.mjs",
+      "size": 379,
+      "sha256": "f7fb3b57357f9da7ec980230d2a19a5455c5abfb6de0291a88d78dac91e88264"
+    },
+    {
+      "path": "profiles/development.json",
+      "size": 177,
+      "sha256": "40bfd725c483af6bee7f24b1f49baa2e3f3c79daed891edb5bf890f8f11e5cf7"
+    },
+    {
+      "path": "profiles/installation.env.example",
+      "size": 1171,
+      "sha256": "9ac47c59192dafa6b875777374af07aa0959cc4ffb45c89dda97e59284a0019c"
+    },
+    {
+      "path": "profiles/staging.json",
+      "size": 173,
+      "sha256": "597d860bbe8b890d023771d740650a97edae3122cd781b0a0bab0c68cced6a2b"
+    },
+    {
+      "path": "tools/ci/action-pins.json",
+      "size": 345,
+      "sha256": "e2a57ab73071c2e75260871251fd6677f0da164cad5b78648512b01221626a05"
+    },
+    {
+      "path": "tools/ci/Bootstrap-Runtime.ps1",
+      "size": 1991,
+      "sha256": "429b4f1d6e6369b07f6c9a33cdff7106a4a548ba73dac3e41cc41fe76aa8aa62"
+    },
+    {
+      "path": "tools/ci/Parse-Scripts.ps1",
+      "size": 610,
+      "sha256": "ad5627cb229810517a77fe177bc6ab96c324a0fce276b258f44067ccf0d3ab8c"
+    },
+    {
+      "path": "tools/ci/policy.mjs",
+      "size": 2297,
+      "sha256": "3f14b56e7fecd95a38490576f319a4841b849496c8bec7d550f052ab76d12412"
+    },
+    {
+      "path": "tools/ci/policy.test.mjs",
+      "size": 1826,
+      "sha256": "2c13846b8176c3df406fa3986c58d90b357444eafd144914120a608473960a4b"
+    },
+    {
+      "path": "tools/ci/README.md",
+      "size": 3959,
+      "sha256": "030208f0163e0ee60c5a85ef6c74c68be367b967fef8d75c8e562bd78d508f8e"
+    },
+    {
+      "path": "tools/ci/run.mjs",
+      "size": 8919,
+      "sha256": "031ca46eeccc41020da85de8a4f602e0faf45653b3ec0660040a911888779922"
+    },
+    {
+      "path": "tools/ci/Test-Runtime.ps1",
+      "size": 475,
+      "sha256": "21e85dd704d2c7f4d73a42d31c292ce75fbc79d381e3549d4653f8921b8a9a66"
+    },
+    {
+      "path": "tools/ci/verify-runtime.mjs",
+      "size": 131,
+      "sha256": "4315c035e9724cfeb833f193c3792e9be2b5d4148bacd042fd351c36401cfb3e"
+    },
+    {
+      "path": "tools/finalize-release.py",
+      "size": 346,
+      "sha256": "ff12427812ae9fbba70dcdba561cf1bb410fc0914317108ebefc7449d36aa171"
+    },
+    {
+      "path": "tools/installer-test.mjs",
+      "size": 3951,
+      "sha256": "553eefc1adaf1c7ae84a95e0e76a98c23efa5c5af66cdbbfb26ad60b4ff19a37"
+    },
+    {
+      "path": "tools/prepare-profile.mjs",
+      "size": 3420,
+      "sha256": "804a2f72857936db340cbc22bfff2d1ea04cdae6dd4b8d7f8a0cb288787e4d35"
+    },
+    {
+      "path": "tools/profile-worker.mjs",
+      "size": 710,
+      "sha256": "b6df003a4f7fe77e77d114b52a56801f6f0fb65798c31f6c48e93e03a9cf0338"
+    },
+    {
+      "path": "tools/release/extracted-smoke.test.mjs",
+      "size": 1897,
+      "sha256": "905267c68e111a2339aa4c596447d0889a5dd406b81f3a30a0cbd8f0cafbc887"
+    },
+    {
+      "path": "tools/release/INSTALLATION-AND-RECOVERY.md",
+      "size": 5311,
+      "sha256": "c08dd6d4732889df06bae0469d7af14ced74e2b1a3e4d8324aaa6e254c30829c"
+    },
+    {
+      "path": "tools/release/lib.mjs",
+      "size": 8785,
+      "sha256": "b8db0ae970baf04126ae87373cc7c791e924f9f8111e71325b8d9a4081302546"
+    },
+    {
+      "path": "tools/release/package.mjs",
+      "size": 10235,
+      "sha256": "7d1a5efc78d4c96dad9d845d4d528c2d9ab2c66b704e5814fc1249e2778a7751"
+    },
+    {
+      "path": "tools/release/package.test.mjs",
+      "size": 6929,
+      "sha256": "293f959a69fec6e496260154ba8815bc689738bb39bec8aeb7529eaafa059fc6"
+    },
+    {
+      "path": "tools/release/RELEASE_NOTES.md",
+      "size": 1039,
+      "sha256": "3a4fe72440a67ffc321fe30440a974c051b5801bc14f4dc0e0cc6503d6ad074b"
+    },
+    {
+      "path": "tools/release/runtime-manifest.json",
+      "size": 431,
+      "sha256": "3f0db085407ea014f38a2dc15708e2d0593e76fcb3acf9a66ed875c712a25b5e"
+    },
+    {
+      "path": "tools/release/smoke.mjs",
+      "size": 6209,
+      "sha256": "d1b2f17f984ea5928cc501865523f04f42ed904146fb9ddc76733736ba9d568f"
+    },
+    {
+      "path": "tools/release/verify.mjs",
+      "size": 650,
+      "sha256": "1696fc8386304c4caa776fd657244e8a80d19c4ff8fd3268dfc1f9eb7dd8ac70"
+    },
+    {
+      "path": "tools/run-profile.mjs",
+      "size": 481,
+      "sha256": "31fca8b432fa2dbbe7a54d84b0d2112716733b684181cb20911b6df3db3e3572"
+    },
+    {
+      "path": "tools/security/CANDIDATE_PROVENANCE.json",
+      "size": 819,
+      "sha256": "a2778f3d1bb0a2361fdac9ece50c258eafd877b6bc2ee1eeb9035d889acf685a"
+    },
+    {
+      "path": "tools/security/fixture-exceptions.json",
+      "size": 4313,
+      "sha256": "c93182166e585d8cd10abb08c7bbf7c9866f5f2ce0b02e21ba845d92839685b0"
+    },
+    {
+      "path": "tools/security/github-settings-proposal.json",
+      "size": 1595,
+      "sha256": "9bbca5ec76716ad792d5dd7805d3b53f0698a43ddb6242b9d9fd1a0cfe25e1f4"
+    },
+    {
+      "path": "tools/security/policy.mjs",
+      "size": 3512,
+      "sha256": "a9e3cad02f5289f2634bb57c25909bd5913d2d05c95c65aaf7a698d9f07c94c8"
+    },
+    {
+      "path": "tools/security/prepare-source.mjs",
+      "size": 1676,
+      "sha256": "2bd869578aea218ef1a43b835ab93c7d9da71d45a74cb706526a81a14a7d7cdb"
+    },
+    {
+      "path": "tools/security/REPOSITORY_APPROVAL.md",
+      "size": 2481,
+      "sha256": "d991e36b9e57f617662d74e94ba556a28041a71089f700eaf13e59503a227371"
+    },
+    {
+      "path": "tools/security/scan-history.mjs",
+      "size": 2541,
+      "sha256": "93eb9485c19f261b3f11b4ba26c00448a1fc355c31792b4c59c9cc5a756a89c6"
+    },
+    {
+      "path": "tools/security/scan.mjs",
+      "size": 5649,
+      "sha256": "ab5148ab428b9cee870fbbe2e935b2799561d138b726cdd08d9d948e7ec73852"
+    },
+    {
+      "path": "tools/security/SECURITY_REVIEW.md",
+      "size": 2090,
+      "sha256": "a06e9b2980e6f30e01f7c3fa0d59fa0546706b9a8efded7e8feaa56e6527f319"
+    },
+    {
+      "path": "tools/security/security.test.mjs",
+      "size": 3850,
+      "sha256": "a2705e792101f3be33995ad2e0efb4b5eab32b5b571e44c3c1c46e1ce38f9b8e"
+    },
+    {
+      "path": "tools/staging-smoke.mjs",
+      "size": 9233,
+      "sha256": "e70043815754a05b83950f80b4ef54e3e1636c4af6b6b84926e4f2d2b5f38b7f"
+    },
+    {
+      "path": "tools/wal-backup-test.mjs",
+      "size": 2081,
+      "sha256": "4c9642646ea492f3b46a140fa09dc5e79e2731ac12e712a99b49b8cab096ffc5"
+    },
+    {
+      "path": "ui-redesign/compare-handlers.mjs",
+      "size": 1239,
+      "sha256": "71391881c42e82cddf4d61fc09ba733fc17de2eafc7b78378274f220500d4dc9"
+    },
+    {
+      "path": "ui-redesign/link-labels.mjs",
+      "size": 1703,
+      "sha256": "b17a3dc8f95c27e21014c8ff1447fbc0d9fd09b185fde6436b6cfef08ce3bc6c"
+    },
+    {
+      "path": "ui-redesign/playwright.ui.config.mjs",
+      "size": 531,
+      "sha256": "1b37efd67b019067e9830dbe5afac4ba51cb76ba034b569352f6dfb265691560"
+    },
+    {
+      "path": "ui-redesign/test-archive-wrapper.ps1",
+      "size": 364,
+      "sha256": "26d40b4d48eaeefbf4ef041d12504751a81493683d69967d3b8cf133006f6a69"
+    },
+    {
+      "path": "ui-redesign/ui.spec.mjs",
+      "size": 7856,
+      "sha256": "aad69342efb00ebe59aa3f9691c66a9131aef9cd08cb6cdabf386b5d439082b1"
+    },
+    {
+      "path": "YWCA_FINAL_INSTALLATION_GUIDE.md",
+      "size": 7949,
+      "sha256": "125067e81222025d1e65ebbcbd88a2fada75d8400132fcd375a510f5bbf28967"
+    },
+    {
+      "path": "YWCA_LAN_READINESS_REPAIR_REPORT.md",
+      "size": 21941,
+      "sha256": "0a2d95b5e10b6e22c8070200cfd0ef33021320f853633e1c212baf6144f33b35"
+    },
+    {
+      "path": "YWCA_PRODUCTION_READINESS_AND_CICD_REPORT.md",
+      "size": 28718,
+      "sha256": "268ea6489d95b3bc2f921b669c61ea3a0f6b646707e97a44fe46c92deb935ad2"
+    },
+    {
+      "path": "YWCA_PRODUCTION_SPRINT_STATUS.md",
+      "size": 13494,
+      "sha256": "df19d61119bce2b821f269cfd3bd503efd4781b97736f02e6c94ab4acca0818c"
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "verifiedAt": "2026-12-04",
+  "source": "Official GitHub git/ref/tags API read-only",
+  "actions": {
+    "actions/checkout": {
+      "tag": "v6",
+      "sha": "d23441a48e516b6c34aea4fa41551a30e30af803"
+    },
+    "actions/upload-artifact": {
+      "tag": "v6",
+      "sha": "b7c566a772e6b6bfb58ed0dc250532a479d7789f"
+    }
+  }
+}

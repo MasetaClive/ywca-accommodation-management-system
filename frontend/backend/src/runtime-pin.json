@@ -1,0 +1,6 @@
+{
+  "node": "22.23.5",
+  "architecture": "x64",
+  "sqlite": "3.54.1",
+  "supportReviewBefore": "2027-04-30"
+}

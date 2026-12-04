@@ -1,0 +1,9 @@
+{
+  "backupRetentionDays": 30,
+  "minimumBackups": 7,
+  "logRetentionDays": 30,
+  "maximumBackupAgeHours": 26,
+  "minimumFreeGiB": 10,
+  "minimumAvailableMemoryMiB": 1024,
+  "certificateWarningDays": 30
+}

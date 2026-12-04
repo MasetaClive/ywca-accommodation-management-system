@@ -1,0 +1,1 @@
+import {assertIsolated} from './db-isolation.mjs';assertIsolated();if(!process.env.PORT||Number(process.env.PORT)===4000||process.env.ACCOMMO_HOST!=='127.0.0.1'||process.env.ACCOMMO_DEPLOYMENT!=='local')throw Error('Explicit isolated port/loopback configuration required');await import('../../src/server.js');

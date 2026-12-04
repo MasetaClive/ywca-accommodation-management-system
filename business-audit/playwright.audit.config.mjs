@@ -1,0 +1,2 @@
+import {defineConfig} from '../frontend/node_modules/@playwright/test/index.mjs';import base from '../frontend/playwright.config.mjs';import {fileURLToPath} from 'node:url';
+export default defineConfig({...base,testDir:fileURLToPath(new URL('.',import.meta.url)),testMatch:'browser-notes.spec.mjs',reporter:[['list'],['json',{outputFile:fileURLToPath(new URL('./browser-result.json',import.meta.url))}]],outputDir:fileURLToPath(new URL('./browser-evidence',import.meta.url))});

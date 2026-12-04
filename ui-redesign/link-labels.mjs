@@ -1,0 +1,8 @@
+import fs from 'node:fs';import {parse} from '../frontend/node_modules/@babel/parser/lib/index.js';
+for(const file of ['App.jsx','EndOfShift.jsx']){
+ const path=new URL('../frontend/src/'+file,import.meta.url),s=fs.readFileSync(path,'utf8'),ast=parse(s,{sourceType:'module',plugins:['jsx']}),changes=[];let n=0;
+ function walk(node){if(!node||typeof node!=='object')return;if(node.type==='JSXElement'){
+  const children=node.children||[];for(let i=0;i<children.length;i++){const label=children[i];if(label.type!=='JSXElement'||label.openingElement.name.name!=='label')continue;if(label.openingElement.attributes.some(a=>a.name?.name==='htmlFor'))continue;if(label.children.some(c=>c.type==='JSXElement'))continue;const next=children.slice(i+1).find(c=>c.type==='JSXElement'||c.type==='JSXExpressionContainer');if(next?.type!=='JSXElement'||!['input','select','textarea'].includes(next.openingElement.name.name))continue;const id=next.openingElement.attributes.find(a=>a.name?.name==='id');let value;if(id)value=s.slice(id.value.start,id.value.end);else {value=JSON.stringify('ui-'+file.split('.')[0].toLowerCase()+'-field-'+(++n));changes.push({at:next.openingElement.name.end,text:' id='+value});}changes.push({at:label.openingElement.end-1,text:' htmlFor='+value});}
+ }for(const [key,value]of Object.entries(node)){if(key==='loc'||key==='tokens')continue;if(Array.isArray(value))for(const x of value)walk(x);else if(value&&typeof value==='object')walk(value);}}
+ walk(ast);let out=s;for(const c of changes.sort((a,b)=>b.at-a.at))out=out.slice(0,c.at)+c.text+out.slice(c.at);fs.writeFileSync(path,out);console.log(file+': linked '+changes.filter(c=>c.text.startsWith(' htmlFor')).length+' labels');
+}
