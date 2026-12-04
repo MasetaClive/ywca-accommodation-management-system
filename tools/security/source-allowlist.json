@@ -9,8 +9,8 @@
     },
     {
       "path": ".github/workflows/quality.yml",
-      "size": 2543,
-      "sha256": "bafcf7cff93ce205a3c3272bffba14f3ea8ffdf61a6891c10aef32c38ffdfbf4"
+      "size": 2567,
+      "sha256": "1aeb367b25845929814347548863df027e4219f824ebb3c08773716dc28ce14c"
     },
     {
       "path": ".github/workflows/release.yml",
@@ -19,8 +19,8 @@
     },
     {
       "path": ".github/workflows/security.yml",
-      "size": 1127,
-      "sha256": "44319b8ee46cd5be5c41769c84de30bcb71e9c37982c8525301ca4fa3b203a3f"
+      "size": 1151,
+      "sha256": "c75608978c07b457f36a6d22ec260aefbb8a10c71070a72f3871a1ab32316e2e"
     },
     {
       "path": ".gitignore",
@@ -874,13 +874,13 @@
     },
     {
       "path": "tools/ci/private-temp-probe.mjs",
-      "size": 5302,
-      "sha256": "29c7570bd05ec81114429ddba153504233631d61f086d492506c0ec2f070b882"
+      "size": 5787,
+      "sha256": "c6cd815cc6233fe72f85850a27837c62ba388de314640aee1a1499db9bcec596"
     },
     {
       "path": "tools/ci/private-temp.test.mjs",
-      "size": 7447,
-      "sha256": "48a949c60ba6f1184ab37835568b823362f6160795e8cadbd0611c33e7768f26"
+      "size": 8784,
+      "sha256": "3e0083407b0a5e56b8083dab57dbb928ce3438bc254a3ff021fcb168c7b931cd"
     },
     {
       "path": "tools/ci/README.md",
@@ -1079,8 +1079,8 @@
     },
     {
       "path": "YWCA_PRODUCTION_SPRINT_STATUS.md",
-      "size": 13494,
-      "sha256": "df19d61119bce2b821f269cfd3bd503efd4781b97736f02e6c94ab4acca0818c"
+      "size": 15555,
+      "sha256": "7121993aa7168c23b72d9e521eae2b7c71e051c91a71fec7a770756d937313ac"
     }
   ]
 }
