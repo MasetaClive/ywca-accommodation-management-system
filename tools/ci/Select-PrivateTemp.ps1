@@ -7,7 +7,6 @@ function Get-YwcaFilesystem([string]$Value){
 }
 $report=@{originalTempFilesystem=(Get-YwcaFilesystem ([IO.Path]::GetTempPath()));chosenTempFilesystem='NONE';candidateFilesystem='NONE';guardChecks=@();guard='FAIL'}
 $chosen=$null
-$warmupAttempted=$false
 $abortSelection=$false
 try{
  if(-not $DryRun -and ($env:GITHUB_ACTIONS -ne 'true' -or -not $env:GITHUB_ENV)){throw 'Hosted CI required.'}
@@ -31,7 +30,6 @@ try{
    $report.candidateFilesystem=Get-YwcaFilesystem $directory
    @{candidateFilesystem=$report.candidateFilesystem;guard='PROBING'} | ConvertTo-Json -Compress
    $probeArgs=@((Join-Path $PSScriptRoot 'private-temp-probe.mjs'),'--directory',$directory)
-   if(-not $DryRun -and -not $warmupAttempted){$probeArgs+='--warmup';$warmupAttempted=$true}
    $raw=& $NodePath @probeArgs 2>$null
    $code=$LASTEXITCODE
    $probe=ConvertFrom-Json -InputObject ($raw -join "`n")

@@ -89,6 +89,7 @@
 !/frontend/backend/tests/legacy-checkout.test.mjs
 !/frontend/backend/tests/local-binding.test.mjs
 !/frontend/backend/tests/manual-financial.test.mjs
+!/frontend/backend/tests/native-windows-policy.test.mjs
 !/frontend/backend/tests/p0.test.mjs
 !/frontend/backend/tests/p0f.test.mjs
 !/frontend/backend/tests/pre-barcode-checkout.test.mjs

@@ -24,8 +24,8 @@
     },
     {
       "path": ".gitignore",
-      "size": 9033,
-      "sha256": "ddad6a1da6c8fb1d8ebf35c694fe02b4b8540cc52c4a399d78411575c6fa293a"
+      "size": 9089,
+      "sha256": "f10a50950deb69a477cc1ce785b41d6d38560fef8c6371b1241aadc1971e5527"
     },
     {
       "path": ".node-version",
@@ -154,8 +154,8 @@
     },
     {
       "path": "frontend/backend/package.json",
-      "size": 1588,
-      "sha256": "9163c0f3a872b545ac034311678d7ffaba15a2ec553b761ac0ba10f1d0669228"
+      "size": 1625,
+      "sha256": "146177df5f9d8f5fafc286c96397c7b806d3d9fb1d45833e1068a2dc5cd388c0"
     },
     {
       "path": "frontend/backend/scripts/run-lan.mjs",
@@ -219,8 +219,8 @@
     },
     {
       "path": "frontend/backend/src/backup-destination.js",
-      "size": 4625,
-      "sha256": "5c65c53bfc0c203dd209e15f13d4bf61cdfe9c336b7d56a81ec22481448db4ae"
+      "size": 4882,
+      "sha256": "468c0e58425fe078f62c377f2aaa6b2f2a71c3a5899bf2d06bae98db164acd09"
     },
     {
       "path": "frontend/backend/src/customer-reports.js",
@@ -264,8 +264,8 @@
     },
     {
       "path": "frontend/backend/src/protected-config.js",
-      "size": 1828,
-      "sha256": "0e42554033f2d624e7e7914e71bd3cf0f2195a534a545b12e189b56dc2e6a5e3"
+      "size": 1836,
+      "sha256": "90fbfde79a04895fa412c970dcc0f2d48b28d479b797d5c995d0a07a9fdc2c5a"
     },
     {
       "path": "frontend/backend/src/reconciliation.js",
@@ -416,6 +416,11 @@
       "path": "frontend/backend/tests/manual-financial.test.mjs",
       "size": 2514,
       "sha256": "2624ac1a9032a1861cea0acbaea0d51164bd20e388b6ed6b12ebecf907d87f53"
+    },
+    {
+      "path": "frontend/backend/tests/native-windows-policy.test.mjs",
+      "size": 5288,
+      "sha256": "dcaa101caa46c226795ada9211f67d988c34d45797101d90cf927deb5ea659ca"
     },
     {
       "path": "frontend/backend/tests/p0.test.mjs",
@@ -865,7 +870,7 @@
     {
       "path": "tools/ci/policy.mjs",
       "size": 2297,
-      "sha256": "3f14b56e7fecd95a38490576f319a4841b849496c8bec7d550f052ab76d12412"
+      "sha256": "746d36aae5938277b74ce27130274bdc027956c994055a89fffd34f810726051"
     },
     {
       "path": "tools/ci/policy.test.mjs",
@@ -894,8 +899,8 @@
     },
     {
       "path": "tools/ci/Select-PrivateTemp.ps1",
-      "size": 3902,
-      "sha256": "a8305210099a066ebf4702fe2202f46a4e78bdadba9e55a07b6223b7fa7d297d"
+      "size": 3782,
+      "sha256": "37a7cbc8219c9111d6d88011193d430ad89955daae9c04a48c1f571dcd763989"
     },
     {
       "path": "tools/ci/Test-Runtime.ps1",
@@ -1079,8 +1084,8 @@
     },
     {
       "path": "YWCA_PRODUCTION_SPRINT_STATUS.md",
-      "size": 15555,
-      "sha256": "7121993aa7168c23b72d9e521eae2b7c71e051c91a71fec7a770756d937313ac"
+      "size": 15961,
+      "sha256": "3d22f655d3635227e36cb2e039f137bd8069eba3f85c87efb0878b6804e048e4"
     }
   ]
 }
