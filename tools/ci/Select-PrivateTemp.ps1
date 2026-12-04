@@ -5,7 +5,7 @@ $ErrorActionPreference='Stop'
 function Get-YwcaFilesystem([string]$Value){
  try{if(-not $Value -or -not [IO.Path]::IsPathRooted($Value) -or $Value.StartsWith('\\')){return 'UNSUPPORTED'};$d=New-Object IO.DriveInfo([IO.Path]::GetPathRoot([IO.Path]::GetFullPath($Value)));if($d.DriveType -ne 'Fixed'){return 'UNSUPPORTED'};$format=$d.DriveFormat.ToUpperInvariant();if($format -notmatch '^[A-Z0-9]+$'){return 'UNKNOWN'};return $format}catch{return 'UNKNOWN'}
 }
-$report=@{originalTempFilesystem=(Get-YwcaFilesystem ([IO.Path]::GetTempPath()));chosenTempFilesystem='NONE';guard='FAIL'}
+$report=@{originalTempFilesystem=(Get-YwcaFilesystem ([IO.Path]::GetTempPath()));chosenTempFilesystem='NONE';candidateFilesystem='NONE';guardChecks=@();guard='FAIL'}
 $chosen=$null
 try{
  if(-not $DryRun -and ($env:GITHUB_ACTIONS -ne 'true' -or -not $env:GITHUB_ENV)){throw 'Hosted CI required.'}
@@ -26,9 +26,12 @@ try{
     [void]$acl.AddAccessRule($rule)
    }
    [IO.Directory]::SetAccessControl($directory,$acl)
+   $report.candidateFilesystem=Get-YwcaFilesystem $directory
+   @{candidateFilesystem=$report.candidateFilesystem;guard='PROBING'} | ConvertTo-Json -Compress
    $raw=& $NodePath (Join-Path $PSScriptRoot 'private-temp-probe.mjs') --directory $directory
    $code=$LASTEXITCODE
    $probe=ConvertFrom-Json -InputObject ($raw -join "`n")
+   $report.guardChecks+=@($probe.checks)
    if($code -ne 0 -or $probe.guard -ne 'PASS'){throw 'Production guard rejected the test directory.'}
    $chosen=$directory;$report.chosenTempFilesystem=Get-YwcaFilesystem $directory;$report.guard='PASS'
    break
