@@ -179,6 +179,7 @@
 !/tools/ci/README.md
 !/tools/ci/Test-Runtime.ps1
 !/tools/ci/action-pins.json
+!/tools/ci/diagnostics.mjs
 !/tools/ci/policy.mjs
 !/tools/ci/policy.test.mjs
 !/tools/ci/run.mjs

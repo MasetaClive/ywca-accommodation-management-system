@@ -24,8 +24,8 @@
     },
     {
       "path": ".gitignore",
-      "size": 8905,
-      "sha256": "d4c0ceea77cb30811b9940be3dff077adc27dfc37969a48239d18b6abdb448f8"
+      "size": 8932,
+      "sha256": "8cb8d1a21c05a4ad7dedd64d9ac795acb4988c32a0b530760b7a2d18b3da8531"
     },
     {
       "path": ".node-version",
@@ -853,6 +853,11 @@
       "sha256": "429b4f1d6e6369b07f6c9a33cdff7106a4a548ba73dac3e41cc41fe76aa8aa62"
     },
     {
+      "path": "tools/ci/diagnostics.mjs",
+      "size": 3608,
+      "sha256": "1210c533e689db6c7a0724c2ba05e497b5bbe68bf7339ad3820f49fcf6e16f07"
+    },
+    {
       "path": "tools/ci/Parse-Scripts.ps1",
       "size": 610,
       "sha256": "ad5627cb229810517a77fe177bc6ab96c324a0fce276b258f44067ccf0d3ab8c"
@@ -864,8 +869,8 @@
     },
     {
       "path": "tools/ci/policy.test.mjs",
-      "size": 1826,
-      "sha256": "2c13846b8176c3df406fa3986c58d90b357444eafd144914120a608473960a4b"
+      "size": 3782,
+      "sha256": "8db66fea8c379731a4f8ed3e823ce0a3575ada5d844e7eb72925da37be8dfdf6"
     },
     {
       "path": "tools/ci/README.md",
@@ -874,8 +879,8 @@
     },
     {
       "path": "tools/ci/run.mjs",
-      "size": 8919,
-      "sha256": "031ca46eeccc41020da85de8a4f602e0faf45653b3ec0660040a911888779922"
+      "size": 9189,
+      "sha256": "d26d3eea71c2fa0eaf0a0de04d429c91a4732eb23132ff6198461e45735a2cd0"
     },
     {
       "path": "tools/ci/Test-Runtime.ps1",
