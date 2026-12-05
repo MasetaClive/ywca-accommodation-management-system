@@ -169,8 +169,8 @@
     },
     {
       "path": "frontend/backend/scripts/start-release.mjs",
-      "size": 2613,
-      "sha256": "064950bfb071e8ca62f9d4c953d6761c68d896f2f9a642e488dffbae189922e0"
+      "size": 3185,
+      "sha256": "6697f3941940c704a46d67d56d394c28ab6ded0f90c4570bac0bc5d72c845763"
     },
     {
       "path": "frontend/backend/src/accounting/adapters/sage200.js",
@@ -239,8 +239,8 @@
     },
     {
       "path": "frontend/backend/src/deployment.js",
-      "size": 3238,
-      "sha256": "dc95b39f75b1c6df65261f0b175520ad672df11011797e62bae7088957c691b5"
+      "size": 3233,
+      "sha256": "32b3972fbbbd0394fe1612f360e2a1a752f4f7e05b45ffc65b56909f5222b0a4"
     },
     {
       "path": "frontend/backend/src/financial-reports.js",
@@ -289,8 +289,8 @@
     },
     {
       "path": "frontend/backend/src/server.js",
-      "size": 109584,
-      "sha256": "dcbccef0f5e522ebcbcbebfc8c406438c57985edeef12ef362a5ea9a188459d5"
+      "size": 109976,
+      "sha256": "aeb51613297ce925ddce03e0a09f57b7b687eb673d96834274eed8bfd68a1f3c"
     },
     {
       "path": "frontend/backend/src/sqlite-backup.js",
@@ -484,13 +484,13 @@
     },
     {
       "path": "frontend/deploy/windows/operations.mjs",
-      "size": 15799,
-      "sha256": "5f5b034d8f176767892422ccca8502dca4446022c1bd941bdac3a864b0fa78f9"
+      "size": 20016,
+      "sha256": "bbd6e93f125f96e2a85cc6de7f2f05be4af16360a998f1494b6aaba5796a2f53"
     },
     {
       "path": "frontend/deploy/windows/operations.test.mjs",
-      "size": 14403,
-      "sha256": "6e2d174b0950c7e00fed445c7e08bbf2af02c8f9147210c5be15436c7dd5035f"
+      "size": 20644,
+      "sha256": "24d8764f0e239f5b09ad891ab979d48ead28bc531611c416c15e80c69919f666"
     },
     {
       "path": "frontend/deploy/windows/PRODUCTION_ACCEPTANCE_CHECKLIST.md",
@@ -519,8 +519,8 @@
     },
     {
       "path": "frontend/deploy/windows/WINDOWS_PRODUCTION_OPERATIONS.md",
-      "size": 11405,
-      "sha256": "ab6f8e3053f29259fa03f08e8649612f9dd9df336f6a3a9e211da76d6d1deb2d"
+      "size": 11706,
+      "sha256": "2c78a7d80f30812f4757ccb0a6d24776662de8b6a65ce2c9133f169953257d06"
     },
     {
       "path": "frontend/deploy/windows/Ywca-Common.ps1",
@@ -934,8 +934,8 @@
     },
     {
       "path": "tools/release/extracted-smoke.test.mjs",
-      "size": 1897,
-      "sha256": "905267c68e111a2339aa4c596447d0889a5dd406b81f3a30a0cbd8f0cafbc887"
+      "size": 2003,
+      "sha256": "7536a131c320d7d7ec52959c65382e4dca640c8cbded2901bcaa0bb39d15165f"
     },
     {
       "path": "tools/release/INSTALLATION-AND-RECOVERY.md",
@@ -949,8 +949,8 @@
     },
     {
       "path": "tools/release/package.mjs",
-      "size": 10235,
-      "sha256": "7d1a5efc78d4c96dad9d845d4d528c2d9ab2c66b704e5814fc1249e2778a7751"
+      "size": 10276,
+      "sha256": "dc6cfdfec880f0a9656f9f98e00fee8870e83976ebe4ce12c241decab8b6c6b7"
     },
     {
       "path": "tools/release/package.test.mjs",

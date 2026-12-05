@@ -1,5 +1,5 @@
-import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import http from 'node:http';import {randomUUID} from 'node:crypto';import {DatabaseSync} from 'node:sqlite';
-import {DEFAULT_POLICY,validatePolicy,retentionPlan,readReceipts,sha256,pruneManagedBackups,pruneApplicationLogs,checkHealth,monitorMetrics,main,acquireStartLock} from './operations.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import http from 'node:http';import {spawn} from 'node:child_process';import {pathToFileURL} from 'node:url';import {createHash,randomUUID} from 'node:crypto';import {DatabaseSync} from 'node:sqlite';
+import {DEFAULT_POLICY,validatePolicy,retentionPlan,readReceipts,sha256,pruneManagedBackups,pruneApplicationLogs,checkHealth,monitorMetrics,main,acquireStartLock,waitForShutdown,verifyManagedBackups} from './operations.mjs';
 import {restrictFixtureDirectory} from '../../backend/tests/helpers/private-directory.mjs';
 const temp=()=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'ywca-ops-synthetic-'));restrictFixtureDirectory(dir);return dir;};
 function receipt(dir,n,age){const name='backup-synthetic-'+n+'.db',file=path.join(dir,name);fs.writeFileSync(file,'synthetic-'+n);const r={schema:1,kind:'ywca-verified-backup',filename:name,sha256:sha256(file),verifiedAt:new Date(Date.now()-age*86400000).toISOString()};fs.writeFileSync(path.join(dir,'ywca-ops-backup-'+randomUUID()+'.json'),JSON.stringify(r));return file;}
@@ -65,6 +65,129 @@ test('prepared operations wrapper drains a real isolated backend through protect
  }
 });
 
-test('atomic start lock prevents a second instance before any database exists',()=>{const dir=temp();try{const database=path.join(dir,'must-not-exist.db'),release=acquireStartLock(dir,database);assert.throws(()=>acquireStartLock(dir,database));assert(!fs.existsSync(database));release();const next=acquireStartLock(dir,database);next();assert(!fs.existsSync(database));}finally{fs.rmSync(dir,{recursive:true});}});
+test('Windows instance guard admits exactly one concurrent startup and rejects ambiguous legacy ownership',async()=>{
+ const dir=temp(),database=path.join(dir,'must-not-exist.db');
+ try{
+  const contenders=await Promise.allSettled([acquireStartLock(dir,database),acquireStartLock(dir,database)]);
+  const owners=contenders.filter(result=>result.status==='fulfilled');
+  try{
+   assert.equal(owners.length,1);
+   assert.equal(contenders.find(result=>result.status==='rejected').reason.code,'EADDRINUSE');
+   await assert.rejects(acquireStartLock(dir,database),{code:'EADDRINUSE'});
+  }finally{for(const result of owners)await result.value();}
+  await (await acquireStartLock(dir,database))();
+  const key=createHash('sha256').update(database.toLowerCase()).digest('hex').slice(0,24);
+  const previous=path.join(dir,'.ywca-backend-'+key+'.lock');
+  fs.writeFileSync(previous,'unknown owner');
+  await assert.rejects(acquireStartLock(dir,database),/earlier launcher lock/);
+  assert.equal(fs.readFileSync(previous,'utf8'),'unknown owner');
+  assert.equal(fs.existsSync(database),false);
+ }finally{fs.rmSync(dir,{recursive:true});}
+});
+
+for(const exit of ['abort','forced termination']){
+ test('Windows guard recovers after '+exit+' with committed WAL intact',{timeout:20000},async t=>{
+  const dir=temp(),filename=path.join(dir,'synthetic-crash.db');
+  const worker=`
+   import {acquireStartLock} from ${JSON.stringify(pathToFileURL(path.join(import.meta.dirname,'operations.mjs')).href)};
+   import {DatabaseSync} from 'node:sqlite';
+   const release=await acquireStartLock(process.argv[1],process.argv[2]);
+   const db=new DatabaseSync(process.argv[2]);
+   db.exec("PRAGMA journal_mode=WAL;PRAGMA wal_autocheckpoint=0;CREATE TABLE preserved(n);BEGIN;INSERT INTO preserved VALUES (42);COMMIT;");
+   console.log('committed');
+   process.stdin.once('data',()=>process.abort());
+  `;
+  const child=spawn(process.execPath,['--input-type=module','-e',worker,dir,filename],{windowsHide:true,stdio:['pipe','pipe','ignore']});
+  const exited=new Promise(resolve=>child.once('exit',(code,signal)=>resolve({code,signal})));
+  child.stdin.on('error',()=>{});
+  try{
+   await new Promise((resolve,reject)=>{
+    child.stdout.once('data',resolve);
+    child.once('error',reject);
+    child.once('exit',()=>reject(Error('Child stopped before commit.')));
+   });
+   assert(fs.existsSync(filename+'-wal'));
+   await assert.rejects(acquireStartLock(dir,filename),{code:'EADDRINUSE'});
+   const started=performance.now();
+   if(exit==='abort')child.stdin.write('abort');else assert.equal(child.kill('SIGKILL'),true);
+   const result=await exited;
+   if(exit==='abort')assert.equal(result.code,134);
+   else assert.equal(result.signal,'SIGKILL');
+   assert(fs.existsSync(filename+'-wal'));
+   const release=await acquireStartLock(dir,filename);
+   try{
+    const db=new DatabaseSync(filename);
+    try{
+     assert.equal(db.prepare('SELECT n FROM preserved').get().n,42);
+     assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');
+     assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);
+     t.diagnostic(JSON.stringify({exit,recoveredInMs:Math.round(performance.now()-started),syntheticOnly:true}));
+    }finally{db.close();}
+   }finally{await release();}
+  }finally{
+   if(child.exitCode===null&&child.signalCode===null)child.kill('SIGKILL');
+   await exited;
+   fs.rmSync(dir,{recursive:true});
+  }
+ });
+}
+
+test('maintenance crosses UTC midnight, waits for its own completion and requires listener release',async()=>{
+ const dir=temp(),wall=Date.parse('2026-12-05T23:59:59.900Z'),id=randomUUID();
+ const former=path.join(dir,'ywca-2026-12-05.ndjson'),next=path.join(dir,'ywca-2026-12-06.ndjson');
+ const row=(event,requestId)=>JSON.stringify({event,requestId})+'\n';
+ fs.writeFileSync(former,row('shutdown-complete',id));
+ let elapsed=0;
+ try{
+  await waitForShutdown({ACCOMMO_LOG_DIR:dir},{id,started:0,log:former,offset:fs.statSync(former).size},{
+   tick:()=>elapsed,now:()=>wall+elapsed,probe:async()=>elapsed<750||elapsed>=1250,
+   pause:async ms=>{
+    elapsed+=ms;
+    if(elapsed===500)fs.writeFileSync(next,row('shutdown-complete',randomUUID()));
+    if(elapsed===750)fs.appendFileSync(next,row('shutdown-complete',id));
+   }
+  });
+  assert.equal(elapsed,1250);
+ }finally{fs.rmSync(dir,{recursive:true});}
+});
+test('maintenance times out on missing logs, stale completion and explicit failure',async()=>{
+ const dir=temp(),log=path.join(dir,'ywca-2026-12-05.ndjson'),id=randomUUID();
+ let elapsed=0;
+ try{
+  await assert.rejects(waitForShutdown({ACCOMMO_LOG_DIR:dir},{id,started:0,log,offset:0},{
+   tick:()=>elapsed,now:()=>Date.parse('2026-12-05T23:59:59.900Z')+elapsed,probe:async()=>true,
+   pause:async ms=>{
+    elapsed+=ms;
+    if(elapsed===500)fs.writeFileSync(log,JSON.stringify({event:'shutdown-complete',requestId:randomUUID()})+'\n');
+    if(elapsed===750)fs.writeFileSync(path.join(dir,'ywca-2026-12-06.ndjson'),JSON.stringify({event:'shutdown-failed',requestId:id})+'\n');
+   }
+  }),/Graceful shutdown was not confirmed/);
+  assert.equal(elapsed,40000);
+ }finally{fs.rmSync(dir,{recursive:true});}
+});
+
+for(const state of ['valid','changed','truncated','missing','unreadable','invalid receipt']){
+ test('backup verification reports '+state+' and keeps the older recovery point',async t=>{
+  const dir=temp(),older=receipt(dir,1,0.5),latest=receipt(dir,2,0);
+  try{
+   if(state==='changed')fs.writeFileSync(latest,'different!!');
+   if(state==='truncated')fs.truncateSync(latest,2);
+   if(state==='missing')fs.unlinkSync(latest);
+   if(state==='invalid receipt')fs.writeFileSync(readReceipts(dir)[0].receipt,'{}');
+   if(state==='unreadable'){
+    const open=fs.promises.open;
+    t.mock.method(fs.promises,'open',async(filename,...args)=>{
+     if(filename===latest)throw Object.assign(Error('Synthetic access denied'),{code:'EACCES'});
+     return open(filename,...args);
+    });
+   }
+   const result=await verifyManagedBackups(dir);
+   assert.deepEqual(result.alerts,state==='valid'?[]:['BACKUP_INTEGRITY_FAILED']);
+   assert.equal(result.verified[0].absolutePath,state==='valid'?latest:older);
+   const metrics=monitorMetrics({},DEFAULT_POLICY,result.verified,{freeBytes:100*2**30,availableMemoryBytes:100*2**30});
+   assert.equal(Math.round(metrics.latestVerifiedBackupAgeHours),state==='valid'?0:12);
+  }finally{fs.rmSync(dir,{recursive:true});}
+ });
+}
 
 test('separate backup and log volume pressure is reported even when database volume is healthy',()=>{const GiB=1073741824;const result=monitorMetrics({},DEFAULT_POLICY,[{verifiedAt:new Date().toISOString()}],{freeBytes:100*GiB,backupFreeBytes:1*GiB,logFreeBytes:2*GiB,availableMemoryBytes:4*GiB});assert.deepEqual(result.alerts,['BACKUP_DISK_SPACE_LOW','LOG_DISK_SPACE_LOW']);assert.equal(result.freeBytes,100*GiB);assert.equal(result.backupFreeBytes,GiB);assert.equal(result.logFreeBytes,2*GiB);});
