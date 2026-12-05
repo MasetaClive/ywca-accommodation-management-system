@@ -1851,7 +1851,7 @@ server.prependListener('request',(req,res)=>{
  const done=()=>{if(finished)return;finished=true;const count=Math.max(0,(secureRequests.get(socket)||1)-1);secureRequests.set(socket,count);if(stopping&&count===0)socket.end();};
  res.once('finish',done);res.once('close',done);
 });
-function shutdown(reason) {
+function shutdown(reason,requestId) {
   if(stopping) return;
   stopping=true; clearInterval(sessionSweep);clearInterval(stopPoll);
   log("shutdown-start",{reason});
@@ -1861,12 +1861,21 @@ function shutdown(reason) {
   for(const socket of secureSockets)if(!secureRequests.get(socket))socket.end();
   server.close(()=>{
     clearTimeout(deadline);
-    try {closeDatabase();log("shutdown-complete");}
+    try {closeDatabase();log("shutdown-complete",{requestId});}
     catch {log("shutdown-failed");process.exitCode=1;}
   });
 }
 for(const signal of ["SIGINT","SIGTERM"]) process.on(signal,()=>shutdown(signal));
 if(stopFile) {
-  stopPoll=setInterval(()=>{if(fs.existsSync(stopFile)) shutdown("maintenance-marker");},1000);
+  stopPoll=setInterval(()=>{
+    if(!fs.existsSync(stopFile))return;
+    let requestId;
+    try{
+      const marker=JSON.parse(fs.readFileSync(stopFile,'utf8'));
+      if(marker.purpose==='authorized-maintenance'&&typeof marker.requestId==='string'&&
+         /^[a-f0-9-]{36}$/.test(marker.requestId))requestId=marker.requestId;
+    }catch{/* A legacy or incomplete marker still requests a stop. */}
+    shutdown("maintenance-marker",requestId);
+  },1000);
   stopPoll.unref();
 }

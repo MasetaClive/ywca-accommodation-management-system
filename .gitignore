@@ -89,6 +89,7 @@
 !/frontend/backend/tests/legacy-checkout.test.mjs
 !/frontend/backend/tests/local-binding.test.mjs
 !/frontend/backend/tests/manual-financial.test.mjs
+!/frontend/backend/tests/native-windows-policy.test.mjs
 !/frontend/backend/tests/p0.test.mjs
 !/frontend/backend/tests/p0f.test.mjs
 !/frontend/backend/tests/pre-barcode-checkout.test.mjs
@@ -177,10 +178,14 @@
 !/tools/ci/Bootstrap-Runtime.ps1
 !/tools/ci/Parse-Scripts.ps1
 !/tools/ci/README.md
+!/tools/ci/Select-PrivateTemp.ps1
 !/tools/ci/Test-Runtime.ps1
 !/tools/ci/action-pins.json
+!/tools/ci/diagnostics.mjs
 !/tools/ci/policy.mjs
 !/tools/ci/policy.test.mjs
+!/tools/ci/private-temp-probe.mjs
+!/tools/ci/private-temp.test.mjs
 !/tools/ci/run.mjs
 !/tools/ci/verify-runtime.mjs
 !/tools/finalize-release.py

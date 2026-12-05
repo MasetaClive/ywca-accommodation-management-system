@@ -41,10 +41,11 @@ if(lan) {
   if(!tls && env.ACCOMMO_ALLOW_HTTP!=='1')throw Error('Configure trusted HTTPS, or explicitly allow HTTP for isolated loopback rehearsal.');
 }
 export function log(event,fields={}) {
-  const line=JSON.stringify({time:new Date().toISOString(),event,...fields});
+  const time=new Date().toISOString();
+  const line=JSON.stringify({time,event,...fields});
   console.log(line);
   if(logDir) {
-    try {fs.appendFileSync(path.join(logDir,'ywca-'+new Date().toISOString().slice(0,10)+'.ndjson'),line+'\n');}
+    try {fs.appendFileSync(path.join(logDir,'ywca-'+time.slice(0,10)+'.ndjson'),line+'\n');}
     catch {console.error(JSON.stringify({event:'log-write-failed'}));}
   }
 }
