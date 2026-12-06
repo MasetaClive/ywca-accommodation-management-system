@@ -39,9 +39,7 @@ jobs:
         shell: powershell
         run: |
           if($env:RELEASE_AUTHORIZATION -cne 'APPROVE OFFLINE PACKAGE'){throw 'Explicit owner package authorization required'}
-          if(-not $env:RELEASE_AUTHORIZED_ACTORS){throw 'Owner-approved release actor allowlist has not been configured'}
-          $actors=@(ConvertFrom-Json -InputObject $env:RELEASE_AUTHORIZED_ACTORS)
-          if($actors.Count -eq 0 -or $actors -cnotcontains $env:RELEASE_ACTOR){throw 'Workflow actor is not authorized for release packaging'}
+          ./tools/ci/Validate-ReleaseActor.ps1
           if($env:RELEASE_VERSION -notmatch '^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$'){throw 'Invalid version'}
           if($env:RELEASE_COMMIT -notmatch '^[0-9a-f]{40}$'){throw 'Immutable commit required'}
           'version='+$env:RELEASE_VERSION | Add-Content -LiteralPath $env:GITHUB_OUTPUT
