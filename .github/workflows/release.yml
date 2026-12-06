@@ -34,28 +34,29 @@ jobs:
           RELEASE_VERSION: ${{ inputs.version }}
           RELEASE_COMMIT: ${{ inputs.commit }}
           RELEASE_AUTHORIZATION: ${{ inputs.authorization }}
-          RELEASE_ACTOR: ${{ github.actor }}
-          RELEASE_AUTHORIZED_ACTORS: ${{ vars.YWCA_RELEASE_AUTHORIZED_ACTORS }}
         shell: powershell
         run: |
           if($env:RELEASE_AUTHORIZATION -cne 'APPROVE OFFLINE PACKAGE'){throw 'Explicit owner package authorization required'}
-          ./tools/ci/Validate-ReleaseActor.ps1
-          if($env:RELEASE_VERSION -notmatch '^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$'){throw 'Invalid version'}
-          if($env:RELEASE_COMMIT -notmatch '^[0-9a-f]{40}$'){throw 'Immutable commit required'}
-          'version='+$env:RELEASE_VERSION | Add-Content -LiteralPath $env:GITHUB_OUTPUT
+          if($env:RELEASE_VERSION -cnotmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?\z'){throw 'Invalid version'}
+          if($env:RELEASE_COMMIT -cnotmatch '^[0-9a-f]{40}\z'){throw 'Immutable commit required'}
+          'version='+$env:RELEASE_VERSION | Add-Content -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ inputs.commit }}
           fetch-depth: 0
           persist-credentials: false
-      - name: Confirm accepted main ancestry
+      - name: Confirm accepted main ancestry and authorize release actor
         env:
           RELEASE_COMMIT: ${{ inputs.commit }}
+          RELEASE_ACTOR: ${{ github.actor }}
+          RELEASE_AUTHORIZED_ACTORS: ${{ vars.YWCA_RELEASE_AUTHORIZED_ACTORS }}
         shell: powershell
         run: |
           git merge-base --is-ancestor $env:RELEASE_COMMIT origin/main
           if($LASTEXITCODE -ne 0){throw 'Approved commit must belong to main'}
-          if((git rev-parse HEAD).Trim() -ne $env:RELEASE_COMMIT){throw 'Checkout identity mismatch'}
+          $checkedOut=git rev-parse HEAD
+          if($LASTEXITCODE -ne 0 -or $checkedOut.Trim() -cne $env:RELEASE_COMMIT){throw 'Checkout identity mismatch'}
+          & (Join-Path $env:GITHUB_WORKSPACE 'tools/ci/Validate-ReleaseActor.ps1')
       - shell: powershell
         run: ./tools/ci/Bootstrap-Runtime.ps1
       - name: Select protected NTFS synthetic test storage
@@ -68,6 +69,11 @@ jobs:
           if(-not $openssl){$openssl='C:\Program Files\Git\usr\bin\openssl.exe'}
           if(-not (Test-Path -LiteralPath $openssl -PathType Leaf)){throw 'OpenSSL missing'}
           'YWCA_TEST_OPENSSL='+$openssl | Add-Content -LiteralPath $env:GITHUB_ENV
+      - name: Verify Microsoft Edge channel
+        shell: powershell
+        run: |
+          $paths=@("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe","$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe")
+          if(-not ($paths | Where-Object {Test-Path -LiteralPath $_})){throw 'Microsoft Edge channel required by qualified browser suites'}
       - name: Requalify exact release source using only synthetic data
         run: node tools/ci/run.mjs --suite all --install
       - name: Build approved offline package (no deployment)

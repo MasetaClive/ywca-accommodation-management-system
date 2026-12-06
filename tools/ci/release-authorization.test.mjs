@@ -35,3 +35,30 @@ test('release actor allowlist uses Windows PowerShell 5.1 and exact matching', a
   await t.test('rejects non-string entries', () => assert.notEqual(validate('["MasetaClive",7]').status, 0));
   await t.test('rejects duplicate entries', () => assert.notEqual(validate('["MasetaClive","MasetaClive"]').status, 0));
 });
+
+test('release workflow validates inline inputs before checkout and authorizes checked-out source before any project work', () => {
+  const workflow = fs.readFileSync(path.join(root, '.github/workflows/release.yml'), 'utf8');
+  const quality = fs.readFileSync(path.join(root, '.github/workflows/quality.yml'), 'utf8');
+  const steps = workflow.split(/^      - /m).slice(1);
+  assert.match(workflow, /environment: release-approval/);
+  assert.match(workflow, /if: github.ref == 'refs\/heads\/main'/);
+  assert.match(steps[0], /APPROVE OFFLINE PACKAGE/);
+  assert.match(steps[0], /Immutable commit required/);
+  assert.doesNotMatch(steps[0], /tools\/|\.ps1|\bnode\b/);
+  assert.match(steps[1], /^uses: actions\/checkout@/);
+  assert.match(steps[1], /ref: \$\{\{ inputs.commit \}\}/);
+  assert.match(steps[1], /fetch-depth: 0/);
+  assert.match(steps[1], /persist-credentials: false/);
+  assert.match(steps[2], /RELEASE_ACTOR: \$\{\{ github.actor \}\}/);
+  assert.match(steps[2], /RELEASE_AUTHORIZED_ACTORS: \$\{\{ vars.YWCA_RELEASE_AUTHORIZED_ACTORS \}\}/);
+  assert.ok(steps[2].indexOf('git merge-base --is-ancestor') < steps[2].indexOf('Validate-ReleaseActor.ps1'));
+  assert.ok(steps[2].indexOf('git rev-parse HEAD') < steps[2].indexOf('Validate-ReleaseActor.ps1'));
+  assert.match(steps[2], /& \(Join-Path \$env:GITHUB_WORKSPACE 'tools\/ci\/Validate-ReleaseActor.ps1'\)/);
+  assert.match(steps[3], /Bootstrap-Runtime.ps1/);
+  const edge = steps.findIndex(step => step.startsWith('name: Verify Microsoft Edge channel'));
+  const qualify = steps.findIndex(step => step.includes('run.mjs --suite all --install'));
+  const build = steps.findIndex(step => step.includes('tools/release/package.mjs'));
+  const upload = steps.findIndex(step => step.includes('actions/upload-artifact@'));
+  assert.ok(edge > 3 && qualify > edge && build > qualify && upload > build);
+  assert.equal(steps[edge].trim(), quality.split(/^      - /m).find(step => step.startsWith('name: Verify Microsoft Edge channel')).trim());
+});
