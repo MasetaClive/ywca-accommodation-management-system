@@ -1,5 +1,5 @@
-import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import http from 'node:http';import {randomUUID} from 'node:crypto';import {DatabaseSync} from 'node:sqlite';
-import {DEFAULT_POLICY,validatePolicy,retentionPlan,readReceipts,sha256,pruneManagedBackups,pruneApplicationLogs,checkHealth,monitorMetrics,main,acquireStartLock} from './operations.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import http from 'node:http';import {spawn} from 'node:child_process';import {pathToFileURL} from 'node:url';import {createHash,randomUUID} from 'node:crypto';import {DatabaseSync} from 'node:sqlite';
+import {DEFAULT_POLICY,validatePolicy,retentionPlan,readReceipts,sha256,pruneManagedBackups,pruneApplicationLogs,checkHealth,monitorMetrics,main,acquireStartLock,waitForShutdown,verifyManagedBackups} from './operations.mjs';
 import {restrictFixtureDirectory} from '../../backend/tests/helpers/private-directory.mjs';
 const temp=()=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'ywca-ops-synthetic-'));restrictFixtureDirectory(dir);return dir;};
 function receipt(dir,n,age){const name='backup-synthetic-'+n+'.db',file=path.join(dir,name);fs.writeFileSync(file,'synthetic-'+n);const r={schema:1,kind:'ywca-verified-backup',filename:name,sha256:sha256(file),verifiedAt:new Date(Date.now()-age*86400000).toISOString()};fs.writeFileSync(path.join(dir,'ywca-ops-backup-'+randomUUID()+'.json'),JSON.stringify(r));return file;}
@@ -15,8 +15,179 @@ test('health requires 200 and status ok with unchanged 4000ms gate',async()=>{co
 test('online backup includes committed WAL and independent integrity/FK without business writes',async()=>{const dir=temp();let db;try{const backend=path.resolve(import.meta.dirname,'../../backend'),backups=path.join(dir,'Backups'),logs=path.join(dir,'Logs'),data=path.join(dir,'synthetic.db');for(const d of [backups,logs]){fs.mkdirSync(d);restrictFixtureDirectory(d);}db=new DatabaseSync(data);db.exec('PRAGMA journal_mode=WAL;CREATE TABLE parent(id INTEGER PRIMARY KEY);INSERT INTO parent VALUES(1),(2);');const config=path.join(dir,'synthetic.env');fs.writeFileSync(config,['ACCOMMO_DEPLOYMENT=lan','ACCOMMO_HOST=127.0.0.1','PORT=4198','ACCOMMO_DB_PATH='+data,'ACCOMMO_BACKUP_DIR='+backups,'ACCOMMO_LOG_DIR='+logs,'ACCOMMO_FRONTEND_DIR='+path.join(backend,'../dist'),'ACCOMMO_STOP_FILE='+path.join(dir,'maintenance.stop')].join('\n'));const before=db.prepare('SELECT COUNT(*) n FROM parent').get().n;const result=await main(['backup','--backend',backend,'--config',config]);assert.equal(result.event,'scheduled-backup-complete');const records=readReceipts(backups);assert.equal(records.length,1);const copy=new DatabaseSync(records[0].absolutePath,{readOnly:true});try{assert.equal(copy.prepare('SELECT COUNT(*) n FROM parent').get().n,2);assert.equal(copy.prepare('PRAGMA integrity_check').get().integrity_check,'ok');assert.equal(copy.prepare('PRAGMA foreign_key_check').all().length,0);}finally{copy.close();}assert.equal(db.prepare('SELECT COUNT(*) n FROM parent').get().n,before);}finally{db?.close();fs.rmSync(dir,{recursive:true});}});
 
 test('maintenance marker suppresses startup successfully without opening a database',async()=>{const dir=temp();try{const backend=path.resolve(import.meta.dirname,'../../backend'),config=path.join(dir,'synthetic.env'),marker=path.join(dir,'maintenance.stop'),missing=path.join(dir,'must-not-exist.db');fs.writeFileSync(marker,'synthetic');fs.writeFileSync(config,['ACCOMMO_DEPLOYMENT=lan','ACCOMMO_HOST=127.0.0.1','PORT=4198','ACCOMMO_DB_PATH='+missing,'ACCOMMO_FRONTEND_DIR='+path.join(backend,'../dist'),'ACCOMMO_STOP_FILE='+marker].join('\n'));assert.equal(await main(['start','--backend',backend,'--config',config]),0);assert(!fs.existsSync(missing));}finally{fs.rmSync(dir,{recursive:true});}});
-test('prepared operations wrapper drains a real isolated backend through protected maintenance marker',async()=>{const {spawn,spawnSync}=await import('node:child_process');const {once}=await import('node:events');const {randomBytes}=await import('node:crypto');const dir=temp();let child,transcript='';try{const backend=path.resolve(import.meta.dirname,'../../backend'),config=path.join(dir,'synthetic.env'),backups=path.join(dir,'Backups'),logs=path.join(dir,'Logs'),control=path.join(dir,'Control');for(const d of [backups,logs,control]){fs.mkdirSync(d);restrictFixtureDirectory(d);}const reserve=http.createServer();await new Promise(r=>reserve.listen(0,'127.0.0.1',r));const port=reserve.address().port;await new Promise(r=>reserve.close(r));const cfg={ACCOMMO_DEPLOYMENT:'lan',ACCOMMO_HOST:'127.0.0.1',PORT:String(port),ACCOMMO_ALLOW_HTTP:'1',JWT_SECRET:randomBytes(48).toString('hex'),ACCOMMO_DB_PATH:path.join(dir,'synthetic.db'),ACCOMMO_BACKUP_DIR:backups,ACCOMMO_LOG_DIR:logs,ACCOMMO_FRONTEND_DIR:path.resolve(backend,'../dist'),ACCOMMO_STOP_FILE:path.join(control,'maintenance.stop'),ACCOMMO_ENABLE_SHIFT_POSTING_SCHEMA:'0',ACCOMMO_ENABLE_SHIFT_JOURNAL_SCHEMA:'0',ACCOMMO_ENABLE_STAFF_AUDIT_SCHEMA:'1',ACCOMMO_ENABLE_ROOM_KEYS_SCHEMA:'1',ACCOMMO_ENABLE_CUSTOMER_TYPES_SCHEMA:'1',ACCOMMO_ENABLE_CUSTOMER_RECONCILIATION_SCHEMA:'1'};fs.writeFileSync(config,Object.entries(cfg).map(([k,v])=>k+'='+v).join('\n'));const env={...process.env};for(const k of Object.keys(env))if(k.startsWith('ACCOMMO_')||['JWT_SECRET','ADMIN_PASSWORD','MATRON_PASSWORD','DOTENV_CONFIG_PATH'].includes(k))delete env[k];const init=spawnSync(process.execPath,[path.join(backend,'maintenance/initialize-fresh-release.mjs'),'--config',config],{encoding:'utf8',env,input:JSON.stringify({managerEmail:'ops-manager@synthetic.test',managerPassword:randomBytes(24).toString('hex'),matronEmail:'ops-matron@synthetic.test',matronPassword:randomBytes(24).toString('hex')})});assert.equal(init.status,0,'Synthetic initializer succeeds');child=spawn(process.execPath,[path.join(import.meta.dirname,'operations.mjs'),'start','--backend',backend,'--config',config],{env,stdio:['ignore','pipe','pipe'],windowsHide:true});child.stdout.on('data',b=>transcript+=b);child.stderr.on('data',b=>transcript+=b);let ready=false;for(let i=0;i<80;i++){if(child.exitCode!==null)break;if((await checkHealth(cfg,DEFAULT_POLICY)).ok){ready=true;break;}await new Promise(r=>setTimeout(r,100));}assert(ready,'Synthetic wrapper backend becomes healthy');const pending=new Promise((resolve,reject)=>{const req=http.request({hostname:'127.0.0.1',port,path:'/api/nonexistent',method:'POST',headers:{'Content-Type':'application/json','Content-Length':2}},res=>{res.resume();res.on('end',()=>resolve(res.statusCode));});req.on('error',reject);req.write('{');setTimeout(()=>req.end('}'),1800);});const exited=once(child,'exit');const result=await main(['maintenance','--backend',backend,'--config',config,'--confirm','maintenance']);assert.equal(result.graceful,true);assert.equal(await pending,401);const [exitCode]=await exited;assert.equal(exitCode,0);assert(fs.existsSync(cfg.ACCOMMO_STOP_FILE));assert(transcript.includes('shutdown-complete'));const copy=new DatabaseSync(cfg.ACCOMMO_DB_PATH,{readOnly:true});try{assert.equal(copy.prepare('PRAGMA integrity_check').get().integrity_check,'ok');assert.equal(copy.prepare('PRAGMA foreign_key_check').all().length,0);}finally{copy.close();}}finally{if(child?.exitCode===null){const config=path.join(dir,'synthetic.env');const marker=path.join(dir,'Control','maintenance.stop');if(!fs.existsSync(marker))fs.writeFileSync(marker,'synthetic cleanup request');await Promise.race([once(child,'exit'),new Promise((_,reject)=>setTimeout(()=>reject(Error('Synthetic backend did not stop gracefully; preserve temp directory for operator review.')),35000))]);}if(child?.exitCode!==null||!child)fs.rmSync(dir,{recursive:true});}});
+test('prepared operations wrapper drains a real isolated backend through protected maintenance marker',async(t)=>{
+ const {spawn,spawnSync}=await import('node:child_process');
+ const {randomBytes}=await import('node:crypto');
+ const dir=temp(),started=Date.now(),pendingAgent=new http.Agent({keepAlive:true,maxSockets:1});let child,childOutcome,pendingRequest,stdoutBuffer='';
+ const observed={phase:'setup',listenSeen:false,shutdownStartSeen:false,shutdownCompleteSeen:false,shutdownTimeoutSeen:false,childExitCode:null,pendingAccepted:false,partialBodyWritten:false,pendingBodyReleased:false,pendingDone:false,pendingErrorCode:null};
+ const knownCodes=new Set(['ECONNRESET','ECONNREFUSED','ETIMEDOUT','EPIPE']);
+ function serverEvent(chunk){stdoutBuffer+=chunk;let i;while((i=stdoutBuffer.indexOf('\n'))>=0){const line=stdoutBuffer.slice(0,i);stdoutBuffer=stdoutBuffer.slice(i+1);let value;try{value=JSON.parse(line);}catch{continue;}if(value.event==='listening')observed.listenSeen=true;if(value.event==='shutdown-complete')observed.shutdownCompleteSeen=true;if(value.event==='shutdown-timeout')observed.shutdownTimeoutSeen=true;if(value.event==='shutdown-start'){observed.shutdownStartSeen=true;if(observed.partialBodyWritten&&!observed.pendingBodyReleased){observed.pendingBodyReleased=true;pendingRequest.end('}');}}}}
+ try{
+  const backend=path.resolve(import.meta.dirname,'../../backend'),config=path.join(dir,'synthetic.env'),backups=path.join(dir,'Backups'),logs=path.join(dir,'Logs'),control=path.join(dir,'Control');
+  for(const d of [backups,logs,control]){fs.mkdirSync(d);restrictFixtureDirectory(d);}
+  const reserve=http.createServer();await new Promise(r=>reserve.listen(0,'127.0.0.1',r));const port=reserve.address().port;await new Promise(r=>reserve.close(r));
+  const cfg={ACCOMMO_DEPLOYMENT:'lan',ACCOMMO_HOST:'127.0.0.1',PORT:String(port),ACCOMMO_ALLOW_HTTP:'1',JWT_SECRET:randomBytes(48).toString('hex'),ACCOMMO_DB_PATH:path.join(dir,'synthetic.db'),ACCOMMO_BACKUP_DIR:backups,ACCOMMO_LOG_DIR:logs,ACCOMMO_FRONTEND_DIR:path.resolve(backend,'../dist'),ACCOMMO_STOP_FILE:path.join(control,'maintenance.stop'),ACCOMMO_ENABLE_SHIFT_POSTING_SCHEMA:'0',ACCOMMO_ENABLE_SHIFT_JOURNAL_SCHEMA:'0',ACCOMMO_ENABLE_STAFF_AUDIT_SCHEMA:'1',ACCOMMO_ENABLE_ROOM_KEYS_SCHEMA:'1',ACCOMMO_ENABLE_CUSTOMER_TYPES_SCHEMA:'1',ACCOMMO_ENABLE_CUSTOMER_RECONCILIATION_SCHEMA:'1'};
+  fs.writeFileSync(config,Object.entries(cfg).map(([k,v])=>k+'='+v).join('\n'));
+  const env={...process.env};for(const k of Object.keys(env))if(k.startsWith('ACCOMMO_')||['JWT_SECRET','ADMIN_PASSWORD','MATRON_PASSWORD','DOTENV_CONFIG_PATH'].includes(k))delete env[k];
+  observed.phase='initialize';
+  const init=spawnSync(process.execPath,[path.join(backend,'maintenance/initialize-fresh-release.mjs'),'--config',config],{encoding:'utf8',env,input:JSON.stringify({managerEmail:'ops-manager@synthetic.test',managerPassword:randomBytes(24).toString('hex'),matronEmail:'ops-matron@synthetic.test',matronPassword:randomBytes(24).toString('hex')})});assert.equal(init.status,0,'Synthetic initializer succeeds');
+  observed.phase='startup';
+  child=spawn(process.execPath,[path.join(import.meta.dirname,'operations.mjs'),'start','--backend',backend,'--config',config],{env,stdio:['ignore','pipe','pipe'],windowsHide:true});
+  childOutcome=new Promise(resolve=>{child.once('exit',code=>{observed.childExitCode=code;resolve(code);});child.once('error',()=>resolve(null));});
+  child.stdout.on('data',serverEvent);child.stderr.resume();
+  let ready=false;for(let i=0;i<80;i++){if(child.exitCode!==null)break;if((await checkHealth(cfg,DEFAULT_POLICY)).ok){ready=true;break;}await new Promise(r=>setTimeout(r,100));}assert(ready,'Synthetic wrapper backend becomes healthy');
+  observed.phase='pending-handshake';
+  let accept,rejectAccept,handshakeTimer;
+  const accepted=new Promise((resolve,reject)=>{accept=resolve;rejectAccept=reject;});
+  // 100-continue proves server acceptance before maintenance. Keep this active request
+  // incomplete until the real child emits shutdown-start, rather than guessing delay.
+  const pending=new Promise(resolve=>{
+   pendingRequest=http.request({hostname:'127.0.0.1',port,path:'/api/nonexistent',method:'POST',agent:pendingAgent,headers:{'Content-Type':'application/json','Content-Length':2,Expect:'100-continue'}},res=>{res.resume();res.on('end',()=>{observed.pendingDone=true;resolve({status:res.statusCode});});});
+   pendingRequest.once('continue',()=>{clearTimeout(handshakeTimer);observed.pendingAccepted=true;pendingRequest.write('{');observed.partialBodyWritten=true;accept();});
+   pendingRequest.on('error',error=>{clearTimeout(handshakeTimer);observed.pendingErrorCode=knownCodes.has(error.code)?error.code:'OTHER';rejectAccept(Error('Synthetic pending request failed before graceful completion.'));resolve({error:true});});
+   handshakeTimer=setTimeout(()=>{rejectAccept(Error('Synthetic 100-continue handshake exceeded the bounded 4000ms gate.'));pendingRequest.destroy();},4000);
+   pendingRequest.flushHeaders();
+  });
+  await accepted;
+  observed.phase='maintenance';
+  const result=await main(['maintenance','--backend',backend,'--config',config,'--confirm','maintenance']);
+  assert.equal(result.graceful,true);assert(observed.shutdownStartSeen&&observed.pendingAccepted&&observed.partialBodyWritten&&observed.pendingBodyReleased,'An accepted active request is released only after shutdown-start.');
+  observed.phase='pending-completion';const response=await pending;assert.equal(response.error,undefined);assert.equal(response.status,401);
+  observed.phase='process-exit';const exitCode=await childOutcome;assert.equal(exitCode,0);assert(fs.existsSync(cfg.ACCOMMO_STOP_FILE));assert(observed.shutdownCompleteSeen);assert.equal(observed.shutdownTimeoutSeen,false);
+  observed.phase='database-verification';
+  const copy=new DatabaseSync(cfg.ACCOMMO_DB_PATH,{readOnly:true});try{assert.equal(copy.prepare('PRAGMA integrity_check').get().integrity_check,'ok');assert.equal(copy.prepare('PRAGMA foreign_key_check').all().length,0);}finally{copy.close();}
+  observed.phase='complete';
+ }finally{
+  try{
+   if(child?.exitCode===null&&child.pid){const marker=path.join(dir,'Control','maintenance.stop');if(!fs.existsSync(marker))fs.writeFileSync(marker,'synthetic cleanup request');let timer;try{await Promise.race([childOutcome,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Synthetic backend did not stop gracefully; preserve temp directory for operator review.')),35000);})]);}finally{clearTimeout(timer);}}
+   if(child?.exitCode!==null||!child)fs.rmSync(dir,{recursive:true});
+  }finally{if(!child||child.exitCode!==null)pendingAgent.destroy();t.diagnostic(JSON.stringify({...observed,elapsedMs:Date.now()-started}));}
+ }
+});
 
-test('atomic start lock prevents a second instance before any database exists',()=>{const dir=temp();try{const database=path.join(dir,'must-not-exist.db'),release=acquireStartLock(dir,database);assert.throws(()=>acquireStartLock(dir,database));assert(!fs.existsSync(database));release();const next=acquireStartLock(dir,database);next();assert(!fs.existsSync(database));}finally{fs.rmSync(dir,{recursive:true});}});
+test('Windows instance guard admits exactly one concurrent startup and rejects ambiguous legacy ownership',async()=>{
+ const dir=temp(),database=path.join(dir,'must-not-exist.db');
+ try{
+  const contenders=await Promise.allSettled([acquireStartLock(dir,database),acquireStartLock(dir,database)]);
+  const owners=contenders.filter(result=>result.status==='fulfilled');
+  try{
+   assert.equal(owners.length,1);
+   assert.equal(contenders.find(result=>result.status==='rejected').reason.code,'EADDRINUSE');
+   await assert.rejects(acquireStartLock(dir,database),{code:'EADDRINUSE'});
+  }finally{for(const result of owners)await result.value();}
+  await (await acquireStartLock(dir,database))();
+  const key=createHash('sha256').update(database.toLowerCase()).digest('hex').slice(0,24);
+  const previous=path.join(dir,'.ywca-backend-'+key+'.lock');
+  fs.writeFileSync(previous,'unknown owner');
+  await assert.rejects(acquireStartLock(dir,database),/earlier launcher lock/);
+  assert.equal(fs.readFileSync(previous,'utf8'),'unknown owner');
+  assert.equal(fs.existsSync(database),false);
+ }finally{fs.rmSync(dir,{recursive:true});}
+});
+
+for(const exit of ['abort','forced termination']){
+ test('Windows guard recovers after '+exit+' with committed WAL intact',{timeout:20000},async t=>{
+  const dir=temp(),filename=path.join(dir,'synthetic-crash.db');
+  const worker=`
+   import {acquireStartLock} from ${JSON.stringify(pathToFileURL(path.join(import.meta.dirname,'operations.mjs')).href)};
+   import {DatabaseSync} from 'node:sqlite';
+   const release=await acquireStartLock(process.argv[1],process.argv[2]);
+   const db=new DatabaseSync(process.argv[2]);
+   db.exec("PRAGMA journal_mode=WAL;PRAGMA wal_autocheckpoint=0;CREATE TABLE preserved(n);BEGIN;INSERT INTO preserved VALUES (42);COMMIT;");
+   console.log('committed');
+   process.stdin.once('data',()=>process.abort());
+  `;
+  const child=spawn(process.execPath,['--input-type=module','-e',worker,dir,filename],{windowsHide:true,stdio:['pipe','pipe','ignore']});
+  const exited=new Promise(resolve=>child.once('exit',(code,signal)=>resolve({code,signal})));
+  child.stdin.on('error',()=>{});
+  try{
+   await new Promise((resolve,reject)=>{
+    child.stdout.once('data',resolve);
+    child.once('error',reject);
+    child.once('exit',()=>reject(Error('Child stopped before commit.')));
+   });
+   assert(fs.existsSync(filename+'-wal'));
+   await assert.rejects(acquireStartLock(dir,filename),{code:'EADDRINUSE'});
+   const started=performance.now();
+   if(exit==='abort')child.stdin.write('abort');else assert.equal(child.kill('SIGKILL'),true);
+   const result=await exited;
+   if(exit==='abort')assert.equal(result.code,134);
+   else assert.equal(result.signal,'SIGKILL');
+   assert(fs.existsSync(filename+'-wal'));
+   const release=await acquireStartLock(dir,filename);
+   try{
+    const db=new DatabaseSync(filename);
+    try{
+     assert.equal(db.prepare('SELECT n FROM preserved').get().n,42);
+     assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');
+     assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);
+     t.diagnostic(JSON.stringify({exit,recoveredInMs:Math.round(performance.now()-started),syntheticOnly:true}));
+    }finally{db.close();}
+   }finally{await release();}
+  }finally{
+   if(child.exitCode===null&&child.signalCode===null)child.kill('SIGKILL');
+   await exited;
+   fs.rmSync(dir,{recursive:true});
+  }
+ });
+}
+
+test('maintenance crosses UTC midnight, waits for its own completion and requires listener release',async()=>{
+ const dir=temp(),wall=Date.parse('2026-12-05T23:59:59.900Z'),id=randomUUID();
+ const former=path.join(dir,'ywca-2026-12-05.ndjson'),next=path.join(dir,'ywca-2026-12-06.ndjson');
+ const row=(event,requestId)=>JSON.stringify({event,requestId})+'\n';
+ fs.writeFileSync(former,row('shutdown-complete',id));
+ let elapsed=0;
+ try{
+  await waitForShutdown({ACCOMMO_LOG_DIR:dir},{id,started:0,log:former,offset:fs.statSync(former).size},{
+   tick:()=>elapsed,now:()=>wall+elapsed,probe:async()=>elapsed<750||elapsed>=1250,
+   pause:async ms=>{
+    elapsed+=ms;
+    if(elapsed===500)fs.writeFileSync(next,row('shutdown-complete',randomUUID()));
+    if(elapsed===750)fs.appendFileSync(next,row('shutdown-complete',id));
+   }
+  });
+  assert.equal(elapsed,1250);
+ }finally{fs.rmSync(dir,{recursive:true});}
+});
+test('maintenance times out on missing logs, stale completion and explicit failure',async()=>{
+ const dir=temp(),log=path.join(dir,'ywca-2026-12-05.ndjson'),id=randomUUID();
+ let elapsed=0;
+ try{
+  await assert.rejects(waitForShutdown({ACCOMMO_LOG_DIR:dir},{id,started:0,log,offset:0},{
+   tick:()=>elapsed,now:()=>Date.parse('2026-12-05T23:59:59.900Z')+elapsed,probe:async()=>true,
+   pause:async ms=>{
+    elapsed+=ms;
+    if(elapsed===500)fs.writeFileSync(log,JSON.stringify({event:'shutdown-complete',requestId:randomUUID()})+'\n');
+    if(elapsed===750)fs.writeFileSync(path.join(dir,'ywca-2026-12-06.ndjson'),JSON.stringify({event:'shutdown-failed',requestId:id})+'\n');
+   }
+  }),/Graceful shutdown was not confirmed/);
+  assert.equal(elapsed,40000);
+ }finally{fs.rmSync(dir,{recursive:true});}
+});
+
+for(const state of ['valid','changed','truncated','missing','unreadable','invalid receipt']){
+ test('backup verification reports '+state+' and keeps the older recovery point',async t=>{
+  const dir=temp(),older=receipt(dir,1,0.5),latest=receipt(dir,2,0);
+  try{
+   if(state==='changed')fs.writeFileSync(latest,'different!!');
+   if(state==='truncated')fs.truncateSync(latest,2);
+   if(state==='missing')fs.unlinkSync(latest);
+   if(state==='invalid receipt')fs.writeFileSync(readReceipts(dir)[0].receipt,'{}');
+   if(state==='unreadable'){
+    const open=fs.promises.open;
+    t.mock.method(fs.promises,'open',async(filename,...args)=>{
+     if(filename===latest)throw Object.assign(Error('Synthetic access denied'),{code:'EACCES'});
+     return open(filename,...args);
+    });
+   }
+   const result=await verifyManagedBackups(dir);
+   assert.deepEqual(result.alerts,state==='valid'?[]:['BACKUP_INTEGRITY_FAILED']);
+   assert.equal(result.verified[0].absolutePath,state==='valid'?latest:older);
+   const metrics=monitorMetrics({},DEFAULT_POLICY,result.verified,{freeBytes:100*2**30,availableMemoryBytes:100*2**30});
+   assert.equal(Math.round(metrics.latestVerifiedBackupAgeHours),state==='valid'?0:12);
+  }finally{fs.rmSync(dir,{recursive:true});}
+ });
+}
 
 test('separate backup and log volume pressure is reported even when database volume is healthy',()=>{const GiB=1073741824;const result=monitorMetrics({},DEFAULT_POLICY,[{verifiedAt:new Date().toISOString()}],{freeBytes:100*GiB,backupFreeBytes:1*GiB,logFreeBytes:2*GiB,availableMemoryBytes:4*GiB});assert.deepEqual(result.alerts,['BACKUP_DISK_SPACE_LOW','LOG_DISK_SPACE_LOW']);assert.equal(result.freeBytes,100*GiB);assert.equal(result.backupFreeBytes,GiB);assert.equal(result.logFreeBytes,2*GiB);});

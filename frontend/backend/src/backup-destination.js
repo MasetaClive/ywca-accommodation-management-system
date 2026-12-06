@@ -19,17 +19,23 @@ function inspectWindowsDirectory(directory) {
     $p = $env:YWCA_BACKUP_CHECK_PATH
     $drive = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($p))
     if ($drive.DriveType -ne 'Fixed' -or $drive.DriveFormat -ne 'NTFS') { exit 1 }
-    $item = Get-Item -LiteralPath $p -Force
+    $item = [IO.DirectoryInfo]::new($p)
     while ($item) {
-      if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { exit 1 }
+      $item.Refresh()
+      if (!$item.Exists -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { exit 1 }
       $item = $item.Parent
     }
     $roots = @($env:OneDrive, $env:OneDriveConsumer, $env:OneDriveCommercial)
-    $accountKey = 'HKCU:\\Software\\Microsoft\\OneDrive\\Accounts'
-    if (Test-Path -LiteralPath $accountKey) {
-      $roots += @(Get-ChildItem -LiteralPath $accountKey | ForEach-Object {
-        $_.GetValue('UserFolder')
-      })
+    $accounts = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\\Microsoft\\OneDrive\\Accounts', $false)
+    if ($accounts) {
+      try {
+        foreach ($name in $accounts.GetSubKeyNames()) {
+          $account = $accounts.OpenSubKey($name, $false)
+          if (!$account) { exit 1 }
+          try { $roots += $account.GetValue('UserFolder') }
+          finally { $account.Dispose() }
+        }
+      } finally { $accounts.Dispose() }
     }
     foreach ($root in $roots) {
       if (!$root) { continue }

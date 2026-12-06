@@ -2,6 +2,8 @@
 [CmdletBinding()]
 param([string]$Destination)
 $ErrorActionPreference='Stop'
+# Suppress only UI download progress; checksum, publisher and runtime checks remain mandatory.
+$ProgressPreference='SilentlyContinue'
 if(-not $Destination){if(-not $env:RUNNER_TEMP){throw 'Explicit temporary Destination or RUNNER_TEMP required.'};$Destination=Join-Path $env:RUNNER_TEMP 'ywca-qualified-runtime'}
 if(Test-Path -LiteralPath $Destination){throw 'Refusing to overwrite an existing runtime directory.'}
 $archiveHash='4a191082e9706866830379d577d2cc8a50c776fcd9436a8d061b063ed0d9a0e3'
