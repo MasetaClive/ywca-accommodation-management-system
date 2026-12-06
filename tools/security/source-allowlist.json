@@ -14,8 +14,8 @@
     },
     {
       "path": ".github/workflows/release.yml",
-      "size": 4792,
-      "sha256": "c8b67e268f72b498957d37be26c71d359d00dff7dbcb4f562e11a0f8b6b0212d"
+      "size": 4490,
+      "sha256": "3e038456f380524dab1e459098898ae4e7635fa2672de9cf8701a7657ac804cd"
     },
     {
       "path": ".github/workflows/security.yml",
@@ -24,8 +24,8 @@
     },
     {
       "path": ".gitignore",
-      "size": 9089,
-      "sha256": "f10a50950deb69a477cc1ce785b41d6d38560fef8c6371b1241aadc1971e5527"
+      "size": 9168,
+      "sha256": "b0a48d5739913a3a4db3a8469bcb0ce024549954f08df9d76eeac48cb6abd091"
     },
     {
       "path": ".node-version",
@@ -894,8 +894,8 @@
     },
     {
       "path": "tools/ci/run.mjs",
-      "size": 9222,
-      "sha256": "f53d7d33716444e0e10494feb4e96aaa56c398f9a75d53afda7a691b6dafd8a0"
+      "size": 9264,
+      "sha256": "17832cda7f2897a31527214aa5e7fa53a9a32c6209f7807b21383c201a06c946"
     },
     {
       "path": "tools/ci/Select-PrivateTemp.ps1",
@@ -1086,6 +1086,16 @@
       "path": "YWCA_PRODUCTION_SPRINT_STATUS.md",
       "size": 15961,
       "sha256": "3d22f655d3635227e36cb2e039f137bd8069eba3f85c87efb0878b6804e048e4"
+    },
+    {
+      "path": "tools/ci/Validate-ReleaseActor.ps1",
+      "size": 1228,
+      "sha256": "64c83e59053eaa391079860752375b4835ab30ab25e10120e6b2a3f73b6e3229"
+    },
+    {
+      "path": "tools/ci/release-authorization.test.mjs",
+      "size": 2007,
+      "sha256": "1a04fecfd35786b8ccc23312d131108d9a5cfec5dd5b18477437101be96b00ce"
     }
   ]
 }
