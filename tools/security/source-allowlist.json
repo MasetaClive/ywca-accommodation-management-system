@@ -489,8 +489,8 @@
     },
     {
       "path": "frontend/deploy/windows/operations.test.mjs",
-      "size": 20644,
-      "sha256": "24d8764f0e239f5b09ad891ab979d48ead28bc531611c416c15e80c69919f666"
+      "size": 24778,
+      "sha256": "e2c27eb61cb7b227226988318462ef4d8883675edc99a0363c114abc50575e7a"
     },
     {
       "path": "frontend/deploy/windows/PRODUCTION_ACCEPTANCE_CHECKLIST.md",

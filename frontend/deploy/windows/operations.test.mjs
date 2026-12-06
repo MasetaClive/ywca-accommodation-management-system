@@ -86,7 +86,7 @@ test('Windows instance guard admits exactly one concurrent startup and rejects a
 });
 
 for(const exit of ['abort','forced termination']){
- test('Windows guard recovers after '+exit+' with committed WAL intact',{timeout:20000},async t=>{
+ test('Windows guard recovers committed data after '+exit+' regardless of WAL sidecar disposition',{timeout:20000},async t=>{
   const dir=temp(),filename=path.join(dir,'synthetic-crash.db');
   const worker=`
    import {acquireStartLock} from ${JSON.stringify(pathToFileURL(path.join(import.meta.dirname,'operations.mjs')).href)};
@@ -113,16 +113,27 @@ for(const exit of ['abort','forced termination']){
    const result=await exited;
    if(exit==='abort')assert.equal(result.code,134);
    else assert.equal(result.signal,'SIGKILL');
-   assert(fs.existsSync(filename+'-wal'));
+   const walRetainedAfterCrash=fs.existsSync(filename+'-wal');
+   assert(fs.existsSync(filename));
    const release=await acquireStartLock(dir,filename);
    try{
     const db=new DatabaseSync(filename);
     try{
      assert.equal(db.prepare('SELECT n FROM preserved').get().n,42);
+     assert.deepEqual(db.prepare('SELECT n FROM preserved ORDER BY n').all().map(row=>row.n),[42]);
      assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');
      assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);
-     t.diagnostic(JSON.stringify({exit,recoveredInMs:Math.round(performance.now()-started),syntheticOnly:true}));
+     const checkpoint=db.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get();
+     assert.equal(checkpoint.busy,0);
+     assert.equal(db.prepare('SELECT n FROM preserved').get().n,42);
+     assert.deepEqual(db.prepare('SELECT n FROM preserved ORDER BY n').all().map(row=>row.n),[42]);
+     assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');
+     assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);
+     assert.equal(db.prepare('PRAGMA journal_mode=DELETE').get().journal_mode,'delete');
+     t.diagnostic(JSON.stringify({exit,walRetainedAfterCrash,recoveredInMs:Math.round(performance.now()-started),syntheticOnly:true}));
     }finally{db.close();}
+    assert.equal(fs.existsSync(filename+'-wal'),false);
+    assert.equal(fs.existsSync(filename+'-shm'),false);
    }finally{await release();}
   }finally{
    if(child.exitCode===null&&child.signalCode===null)child.kill('SIGKILL');
@@ -131,6 +142,63 @@ for(const exit of ['abort','forced termination']){
   }
  });
 }
+
+test('Windows abort retains a pinned committed WAL and checkpoint removes its sidecars',{timeout:20000},async t=>{
+ const dir=temp(),filename=path.join(dir,'synthetic-pinned-crash.db');
+ const reader=new DatabaseSync(filename);let child,exited;
+ try{
+  reader.exec('PRAGMA journal_mode=WAL;PRAGMA wal_autocheckpoint=0;CREATE TABLE preserved(n);BEGIN;SELECT n FROM preserved;');
+  const worker=`
+   import {acquireStartLock} from ${JSON.stringify(pathToFileURL(path.join(import.meta.dirname,'operations.mjs')).href)};
+   import {DatabaseSync} from 'node:sqlite';
+   await acquireStartLock(process.argv[1],process.argv[2]);
+   const db=new DatabaseSync(process.argv[2]);
+   db.exec('PRAGMA journal_mode=WAL;PRAGMA wal_autocheckpoint=0;BEGIN;INSERT INTO preserved VALUES(42);COMMIT;');
+   console.log('committed');
+   process.stdin.once('data',()=>process.abort());
+  `;
+  child=spawn(process.execPath,['--input-type=module','-e',worker,dir,filename],{windowsHide:true,stdio:['pipe','pipe','ignore']});
+  exited=new Promise(resolve=>child.once('exit',(code,signal)=>resolve({code,signal})));
+  child.stdin.on('error',()=>{});
+  await new Promise((resolve,reject)=>{
+   child.stdout.once('data',resolve);
+   child.once('error',reject);
+   child.once('exit',()=>reject(Error('Child stopped before commit.')));
+  });
+  assert.equal(fs.existsSync(filename+'-wal'),true);
+  assert.equal(reader.prepare('SELECT COUNT(*) n FROM preserved').get().n,0);
+  await assert.rejects(acquireStartLock(dir,filename),{code:'EADDRINUSE'});
+  child.stdin.write('abort');
+  const result=await exited;assert.equal(result.code,134);
+  assert.equal(fs.existsSync(filename+'-wal'),true,'active reader pins the committed WAL across process abort');
+  reader.exec('ROLLBACK');reader.close();
+  const release=await acquireStartLock(dir,filename);
+  try{
+   const db=new DatabaseSync(filename);
+   try{
+    assert.equal(db.prepare('SELECT n FROM preserved').get().n,42);
+    assert.deepEqual(db.prepare('SELECT n FROM preserved ORDER BY n').all().map(row=>row.n),[42]);
+    assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');
+    assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);
+    const checkpoint=db.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get();
+    assert.equal(checkpoint.busy,0);
+    assert.equal(db.prepare('SELECT n FROM preserved').get().n,42);
+    assert.deepEqual(db.prepare('SELECT n FROM preserved ORDER BY n').all().map(row=>row.n),[42]);
+    assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');
+    assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);
+    assert.equal(db.prepare('PRAGMA journal_mode=DELETE').get().journal_mode,'delete');
+   }finally{db.close();}
+  }finally{await release();}
+  assert.equal(fs.existsSync(filename+'-wal'),false);
+  assert.equal(fs.existsSync(filename+'-shm'),false);
+  t.diagnostic(JSON.stringify({walRetainedDuringAbort:true,removedByCheckpoint:true,syntheticOnly:true}));
+ }finally{
+  if(child&&child.exitCode===null&&child.signalCode===null)child.kill('SIGKILL');
+  if(exited)await exited;
+  if(reader.isOpen){try{reader.exec('ROLLBACK');}catch{}reader.close();}
+  fs.rmSync(dir,{recursive:true});
+ }
+});
 
 test('maintenance crosses UTC midnight, waits for its own completion and requires listener release',async()=>{
  const dir=temp(),wall=Date.parse('2026-12-05T23:59:59.900Z'),id=randomUUID();
