@@ -859,8 +859,8 @@
     },
     {
       "path": "tools/ci/diagnostics.mjs",
-      "size": 3608,
-      "sha256": "1210c533e689db6c7a0724c2ba05e497b5bbe68bf7339ad3820f49fcf6e16f07"
+      "size": 6491,
+      "sha256": "7092a229f9ba8bfeaee3213e230cb20d7400bdf66342e2bb9ae35b0c9f4ca85e"
     },
     {
       "path": "tools/ci/Parse-Scripts.ps1",
@@ -874,8 +874,8 @@
     },
     {
       "path": "tools/ci/policy.test.mjs",
-      "size": 3782,
-      "sha256": "8db66fea8c379731a4f8ed3e823ce0a3575ada5d844e7eb72925da37be8dfdf6"
+      "size": 5326,
+      "sha256": "29f3b50776aa31104baccbae201ae6af77b57f2e6b955dfd63dd041bbbde9ea3"
     },
     {
       "path": "tools/ci/private-temp-probe.mjs",
@@ -893,9 +893,14 @@
       "sha256": "11409ae04174821bd1e7f3abcf8d3360cf0f96160e1ccbc44e2aaba4cc9d8f37"
     },
     {
+      "path": "tools/ci/release-authorization.test.mjs",
+      "size": 2007,
+      "sha256": "1a04fecfd35786b8ccc23312d131108d9a5cfec5dd5b18477437101be96b00ce"
+    },
+    {
       "path": "tools/ci/run.mjs",
-      "size": 9264,
-      "sha256": "17832cda7f2897a31527214aa5e7fa53a9a32c6209f7807b21383c201a06c946"
+      "size": 9680,
+      "sha256": "4af9910e0a5333648dac23bad93109143c450ceaae044a54a8d65e13f89a5096"
     },
     {
       "path": "tools/ci/Select-PrivateTemp.ps1",
@@ -906,6 +911,11 @@
       "path": "tools/ci/Test-Runtime.ps1",
       "size": 475,
       "sha256": "21e85dd704d2c7f4d73a42d31c292ce75fbc79d381e3549d4653f8921b8a9a66"
+    },
+    {
+      "path": "tools/ci/Validate-ReleaseActor.ps1",
+      "size": 1228,
+      "sha256": "64c83e59053eaa391079860752375b4835ab30ab25e10120e6b2a3f73b6e3229"
     },
     {
       "path": "tools/ci/verify-runtime.mjs",
@@ -1086,16 +1096,6 @@
       "path": "YWCA_PRODUCTION_SPRINT_STATUS.md",
       "size": 15961,
       "sha256": "3d22f655d3635227e36cb2e039f137bd8069eba3f85c87efb0878b6804e048e4"
-    },
-    {
-      "path": "tools/ci/Validate-ReleaseActor.ps1",
-      "size": 1228,
-      "sha256": "64c83e59053eaa391079860752375b4835ab30ab25e10120e6b2a3f73b6e3229"
-    },
-    {
-      "path": "tools/ci/release-authorization.test.mjs",
-      "size": 2007,
-      "sha256": "1a04fecfd35786b8ccc23312d131108d9a5cfec5dd5b18477437101be96b00ce"
     }
   ]
 }
