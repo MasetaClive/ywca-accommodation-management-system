@@ -10,6 +10,9 @@ export function validateAuthority({commit,version,approval,qualification}){
  if(!/^[a-f0-9]{40}$/.test(commit||''))throw Error('An immutable full source commit is required.');
  if(!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?$/.test(version||''))throw Error('A valid release version is required.');
  if(approval?.commit!==commit||approval.version!==version||approval.scope!=='offline-release-package'||!approval.approvedBy?.trim()||!Number.isFinite(Date.parse(approval.approvedAt)))throw Error('Explicit owner package approval must bind this source commit and version.');
+ validateQualification(commit,qualification);
+}
+export function validateQualification(commit,qualification){
  if(qualification?.status!=='PASS'||qualification.source?.commit!==commit||qualification.source?.dirty!==false)throw Error('Clean source-bound qualification is required.');
  if(!Number.isFinite(Date.parse(qualification.startedAt))||!Number.isFinite(Date.parse(qualification.completedAt))||Date.parse(qualification.completedAt)<Date.parse(qualification.startedAt))throw Error('Valid qualification timestamps are required.');
  for(const key of ['node','architecture','sqlite'])if(qualification.runtime?.[key]!==runtimePin[key])throw Error('Qualification runtime differs from approved runtime.');
