@@ -14,8 +14,8 @@
     },
     {
       "path": ".github/workflows/release.yml",
-      "size": 4490,
-      "sha256": "3e038456f380524dab1e459098898ae4e7635fa2672de9cf8701a7657ac804cd"
+      "size": 5059,
+      "sha256": "8183a5b769059608d0fce081ae9e50ab4b959dbfc7c4b6c94eae78b90a253390"
     },
     {
       "path": ".github/workflows/security.yml",
@@ -894,8 +894,8 @@
     },
     {
       "path": "tools/ci/release-authorization.test.mjs",
-      "size": 2007,
-      "sha256": "1a04fecfd35786b8ccc23312d131108d9a5cfec5dd5b18477437101be96b00ce"
+      "size": 4012,
+      "sha256": "4023a6044d27ca2636c988a995af6312d934608d6f150c6075b8cb484e0cbb54"
     },
     {
       "path": "tools/ci/run.mjs",
@@ -954,18 +954,18 @@
     },
     {
       "path": "tools/release/lib.mjs",
-      "size": 8785,
-      "sha256": "b8db0ae970baf04126ae87373cc7c791e924f9f8111e71325b8d9a4081302546"
+      "size": 9034,
+      "sha256": "7d00de7785cc528009475ecb018e029b2ef670a972e8b11e6f6595f3dfa3c622"
     },
     {
       "path": "tools/release/package.mjs",
-      "size": 10276,
-      "sha256": "dc6cfdfec880f0a9656f9f98e00fee8870e83976ebe4ce12c241decab8b6c6b7"
+      "size": 11167,
+      "sha256": "24f7e26621a2acb61d930b33f79caf8c716d9bd04487d677c9a5786f77979d7f"
     },
     {
       "path": "tools/release/package.test.mjs",
-      "size": 7605,
-      "sha256": "3a2a9a1a0e909a857d57ffd9766b06b27eb3f224a50b2eebb2b17cfb0e21e553"
+      "size": 8170,
+      "sha256": "8737fdf72c9c0d9a22e7ee7f7ba4393eede1b068941014ebceac83342e1d302e"
     },
     {
       "path": "tools/release/RELEASE_NOTES.md",

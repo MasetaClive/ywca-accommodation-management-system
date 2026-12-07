@@ -1,4 +1,4 @@
-import {spawnSync} from 'node:child_process';import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {validateAuthority,runtimePin,mandatory,safeName,forbidden,sha,zip,unzip,verifyEntries,extractVerified,collect,crc32} from './lib.mjs';
+import {spawnSync} from 'node:child_process';import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {validateAuthority,runtimePin,mandatory,safeName,forbidden,sha,zip,unzip,verifyEntries,extractVerified,collect,crc32,createPackageOutput} from './lib.mjs';
 const authority=()=>({commit:'a'.repeat(40),version:'1.0.0',approval:{commit:'a'.repeat(40),version:'1.0.0',scope:'offline-release-package',approvedBy:'Synthetic fixture owner',approvedAt:'2026-12-04T10:00:00Z'},qualification:{status:'PASS',source:{commit:'a'.repeat(40),dirty:false},runtime:{node:runtimePin.node,architecture:runtimePin.architecture,sqlite:runtimePin.sqlite},startedAt:'2026-12-04T09:00:00Z',completedAt:'2026-12-04T09:30:00Z',suites:Object.fromEntries(mandatory.map(k=>[k,{status:'PASS',passed:1,failed:0,skipped:k==='browser'?1:0,...(k==='browser'?{skipReason:'physical scanner hardware acceptance'}:{}),...(k==='installer'?{assertions:23}:{}),...(k==='audits'?{frontend:0,backend:0}:{})}]))}});
 function fixture(extra=[]){const content=[{path:'frontend/dist/index.html',bytes:Buffer.from('<html>SYNTHETIC ONLY</html>')},{path:'runtime/LICENSE',bytes:Buffer.from('synthetic license fixture')},...extra];const m={format:1,version:'0.0.0-synthetic',sourceCommit:'a'.repeat(40),files:content.map(r=>({path:r.path,size:r.bytes.length,sha256:sha(r.bytes)}))};return [...content,{path:'RELEASE_MANIFEST.json',bytes:Buffer.from(JSON.stringify(m))}];}
 test('approved immutable clean source with complete qualification is accepted',()=>assert.doesNotThrow(()=>validateAuthority(authority())));
@@ -34,3 +34,14 @@ test('ZIP opens with independent Windows .NET decoder',{skip:process.platform!==
 });
 
 for(const key of ['passed','failed','skipped'])test('missing backend counter refused '+key,()=>{const a=authority();delete a.qualification.suites.backend[key];assert.throws(()=>validateAuthority(a));});
+test('package output creates missing parents and refuses an existing output directory',()=>{
+ const temp=fs.mkdtempSync(path.join(os.tmpdir(),'ywca-package-output-'));
+ try{
+  const output=path.join(temp,'artifacts','release');
+  createPackageOutput(output);
+  const sentinel=path.join(output,'keep.txt');
+  fs.writeFileSync(sentinel,'preserve');
+  assert.throws(()=>createPackageOutput(output),{code:'EEXIST'});
+  assert.equal(fs.readFileSync(sentinel,'utf8'),'preserve');
+ }finally{fs.rmSync(temp,{recursive:true,force:true});}
+});
