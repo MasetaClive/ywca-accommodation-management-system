@@ -22,6 +22,10 @@ export function validateQualification(commit,qualification){
  for(const key of ['backend','frontend','business','maintenance','browser']){const result=qualification.suites[key];if(!Number.isSafeInteger(result.passed)||result.passed<1||result.failed!==0||result.skipped!==(key==='browser'?1:0))throw Error('Missing or invalid mandatory test counters: '+key);}
  if(!Number.isSafeInteger(qualification.suites.installer.assertions)||qualification.suites.installer.assertions<1)throw Error('Missing installer assertions.');
 }
+export function createPackageOutput(directory){
+ fs.mkdirSync(path.dirname(directory),{recursive:true});
+ fs.mkdirSync(directory);
+}
 export function safeName(name){if(typeof name!=='string'||!name||name.includes('\\')||name.startsWith('/')||name.includes(':')||name.split('/').some(p=>!p||p==='.'||p==='..'||/[. ]$/.test(p)||/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(p))||/[\x00-\x1f<>"|?*]/.test(name))throw Error('Unsafe archive path.');return name;}
 export function forbidden(name){return /(^|\/)(?:\.env(?:\..*)?|[^/]*\.(?:db(?:-wal|-shm|-journal)?|sqlite\d*(?:-wal|-shm)?|kdbx|pfx|p12|pem|key|log|csv))$/i.test(name)&&!name.endsWith('.env.example');}
 export function collect(root){let out=[];function walk(d,rel=''){for(const e of fs.readdirSync(d,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name,'en'))){const r=rel?rel+'/'+e.name:e.name;safeName(r);if(e.isSymbolicLink())throw Error('Linked package entry refused.');const f=path.join(d,e.name);if(e.isDirectory())walk(f,r);else if(e.isFile())out.push({path:r,bytes:fs.readFileSync(f)});else throw Error('Unsupported package entry.');}}walk(root);return out.sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0);}

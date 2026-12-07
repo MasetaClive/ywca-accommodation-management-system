@@ -954,18 +954,18 @@
     },
     {
       "path": "tools/release/lib.mjs",
-      "size": 8897,
-      "sha256": "86653f3cf72130c6fb36b826f7791b49540a8613f052f6c2c07b04f02c9f528b"
+      "size": 9034,
+      "sha256": "7d00de7785cc528009475ecb018e029b2ef670a972e8b11e6f6595f3dfa3c622"
     },
     {
       "path": "tools/release/package.mjs",
-      "size": 11140,
-      "sha256": "7840ca4fe79536087cc71615f45521fa9f1c35aee54dcc577ac86a1d558b18fa"
+      "size": 11167,
+      "sha256": "24f7e26621a2acb61d930b33f79caf8c716d9bd04487d677c9a5786f77979d7f"
     },
     {
       "path": "tools/release/package.test.mjs",
-      "size": 7605,
-      "sha256": "3a2a9a1a0e909a857d57ffd9766b06b27eb3f224a50b2eebb2b17cfb0e21e553"
+      "size": 8170,
+      "sha256": "8737fdf72c9c0d9a22e7ee7f7ba4393eede1b068941014ebceac83342e1d302e"
     },
     {
       "path": "tools/release/RELEASE_NOTES.md",
