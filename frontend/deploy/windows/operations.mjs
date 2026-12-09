@@ -178,23 +178,48 @@ async function maintenance(ctx,args){
   await waitForShutdown(ctx.config,request);
   return {event:'maintenance-stopped',graceful:true,markerRetained:true};
 }
-// Retry only an exited child. An unhealthy listener can still own the database.
+const spawnErrorCodes=new Set(['EACCES','EAGAIN','EINVAL','EMFILE','ENFILE','ENOENT','ENOMEM','EPERM']);
+function launchFailure(error,phase){
+  return {launchFailure:{phase,code:spawnErrorCodes.has(error?.code)?error.code:'UNKNOWN'}};
+}
+export function launchBackendChild(executable,args,options,launch=spawn){
+  return new Promise((resolve,reject)=>{
+    let child;
+    try{child=launch(executable,args,options);}
+    catch(error){resolve(launchFailure(error,'sync'));return;}
+    let started=false,failed,exited;
+    child.once('spawn',()=>{started=true;});
+    child.on('error',error=>{
+      // An error after launch is not an exit. Wait for positive termination evidence.
+      if(!started&&child.pid===undefined&&!failed)failed=launchFailure(error,'async');
+    });
+    child.once('exit',(code,signal)=>{exited={code,signal};});
+    child.once('close',()=>{
+      if(exited)resolve(exited);
+      else if(failed&&!started&&child.pid===undefined)resolve(failed);
+      else reject(Error('Child closure lacked confirmed launch failure or exit.'));
+    });
+  });
+}
+// Retry only a failed launch or an exited child. An unhealthy listener can still own the database.
 export async function superviseBackend({hasMarker,runChild,report,pause=delay}){
   for(let attempt=0;attempt<=3;attempt++){
     if(hasMarker()){
       report('supervisor-maintenance-suppressed');
       return 0;
     }
-    const {code,signal}=await runChild();
+    const {code,signal,launchFailure}=await runChild();
+    const failure=launchFailure??{code,signal};
+    if(launchFailure)report('supervisor-launch-failed',{attempt:attempt+1,...launchFailure});
     if(code===0||hasMarker()){
       report('supervisor-stopped');
       return 0;
     }
     if(attempt===3){
-      report('supervisor-retries-exhausted',{code,signal});
+      report('supervisor-retries-exhausted',failure);
       return 1;
     }
-    report('supervisor-retry',{retry:attempt+1,code,signal});
+    report('supervisor-retry',{retry:attempt+1,...failure});
     await pause(5000);
   }
 }
@@ -216,15 +241,13 @@ async function supervise(ctx,args){
   try{
     return await superviseBackend({
       hasMarker,report,
-      runChild:()=>new Promise((resolve,reject)=>{
+      runChild:()=>{
         const childArgs=['start','--backend',ctx.backend,'--config',ctx.configFile];
         if(args.policy)childArgs.push('--policy',absolute(args.policy));
-        const child=spawn(process.execPath,[fileURLToPath(import.meta.url),...childArgs],{
+        return launchBackendChild(process.execPath,[fileURLToPath(import.meta.url),...childArgs],{
           cwd:ctx.backend,stdio:'inherit',windowsHide:true
         });
-        child.once('error',reject);
-        child.once('exit',(code,signal)=>resolve({code,signal}));
-      })
+      }
     });
   }finally{await release();}
 }
