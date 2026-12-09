@@ -28,16 +28,16 @@ function Assert-YwcaTask([string]$Name,[string]$Node,[string]$Arguments,[string]
 }
 
 function New-YwcaTaskSettings {
- param([Parameter(Mandatory=$true)][ValidateSet('start','backup','monitor','prune-logs')][string]$Command)
+ param([Parameter(Mandatory=$true)][ValidateSet('supervise','backup','monitor','prune-logs')][string]$Command)
  $options=@{
   MultipleInstances='IgnoreNew'
   ExecutionTimeLimit=[TimeSpan]::Zero
   StartWhenAvailable=$true
   DontStopIfGoingOnBatteries=$true
  }
- if($Command -in 'start','monitor'){$options.AllowStartIfOnBatteries=$true}
- if($Command -in 'start','backup'){
-  $options.RestartCount=if($Command -eq 'start'){3}else{2}
+ if($Command -in 'supervise','monitor'){$options.AllowStartIfOnBatteries=$true}
+ if($Command -eq 'backup'){
+  $options.RestartCount=2
   $options.RestartInterval=New-TimeSpan -Minutes 2
  }
  New-ScheduledTaskSettingsSet @options

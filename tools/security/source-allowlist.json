@@ -474,8 +474,8 @@
     },
     {
       "path": "frontend/deploy/windows/Enter-YwcaMaintenance.ps1",
-      "size": 1683,
-      "sha256": "9a543edbb10748384cfbbc6a254e4f274b06ce25cfc4ffd7c12af6d313144cd1"
+      "size": 1686,
+      "sha256": "92db08c0ce66e0d7297d2ad70249694752d4c116b2b6982f364062a91d3cc5d2"
     },
     {
       "path": "frontend/deploy/windows/operations-policy.example.json",
@@ -484,13 +484,13 @@
     },
     {
       "path": "frontend/deploy/windows/operations.mjs",
-      "size": 20016,
-      "sha256": "bbd6e93f125f96e2a85cc6de7f2f05be4af16360a998f1494b6aaba5796a2f53"
+      "size": 22266,
+      "sha256": "1fdc54488df279d9391e694abbe4a51d64505f4a1777d53ea2577f2b63dcf402"
     },
     {
       "path": "frontend/deploy/windows/operations.test.mjs",
-      "size": 24778,
-      "sha256": "e2c27eb61cb7b227226988318462ef4d8883675edc99a0363c114abc50575e7a"
+      "size": 26014,
+      "sha256": "af94ee3085466646855e8682e635d2669b6153bab977544dd7dbda0aa8464dbc"
     },
     {
       "path": "frontend/deploy/windows/PRODUCTION_ACCEPTANCE_CHECKLIST.md",
@@ -499,18 +499,18 @@
     },
     {
       "path": "frontend/deploy/windows/Register-YwcaTasks.ps1",
-      "size": 3703,
-      "sha256": "18ba76e085176951ffc0e115dc3018ac56740cc1c7e28329a7eeedb88a2ed1b6"
+      "size": 3707,
+      "sha256": "7499782891cd970a33cc7583026e0171e4b30bc3734c91998351eb61e940c6cf"
     },
     {
       "path": "frontend/deploy/windows/Test-YwcaPowerShell.ps1",
-      "size": 2594,
-      "sha256": "5badfb3d9288639b783433aba174d0aaf8975db448c7a99893f95a65f0fdda28"
+      "size": 2589,
+      "sha256": "7d7e11f9af2069d2b4238cca2c4439fd1593f2a9580ae12474ed181164c80edc"
     },
     {
       "path": "frontend/deploy/windows/Uninstall-YwcaTasks.ps1",
-      "size": 1865,
-      "sha256": "6cfbe822b52890f81d534ce0eb8113880eb93d65e0f24878d1498bcfa8fd5659"
+      "size": 1869,
+      "sha256": "d43574b6d13304360d1266f3c7ec06d713fc9a4abed6c85fb89570ba8189c76d"
     },
     {
       "path": "frontend/deploy/windows/verify-runtime.mjs",
@@ -519,13 +519,13 @@
     },
     {
       "path": "frontend/deploy/windows/WINDOWS_PRODUCTION_OPERATIONS.md",
-      "size": 12050,
-      "sha256": "451ee50ff567f4f0e4d9be48e23b3f7338fa079765eebf986090924a1adcd96b"
+      "size": 12548,
+      "sha256": "623ea0648e245320931c1cd560693fdc955cd4e59f5d91497c88a916a8da22b5"
     },
     {
       "path": "frontend/deploy/windows/Ywca-Common.ps1",
-      "size": 2606,
-      "sha256": "3c80bc6d2ad7474f8c9f08f8ee902269577915736b94ba9a945c97343dccb86b"
+      "size": 2573,
+      "sha256": "31e14d91e5aa3573095369c1d51d8e62cfa6c7b3dfeb5e392ede9ca62cd1d9ec"
     },
     {
       "path": "frontend/e2e/backend-worker.mjs",

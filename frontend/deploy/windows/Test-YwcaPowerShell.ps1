@@ -16,10 +16,10 @@ Assert-YwcaRuntime (Resolve-YwcaFile $NodePath);$count++
 $registration=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Register-YwcaTasks.ps1') -Raw
 foreach($pattern in @('LogonType S4U','RunLevel Limited','New-ScheduledTaskTrigger -AtStartup','An installation task already exists')){if($registration -notmatch $pattern){throw 'Required task safeguard missing.'};$count++}
 if($registration -notmatch 'New-YwcaTaskSettings -Command \$plan\.Command'){throw 'Registration must use the tested task settings.'}
-foreach($command in 'start','backup','monitor','prune-logs'){
+foreach($command in 'supervise','backup','monitor','prune-logs'){
  $settings=New-YwcaTaskSettings -Command $command
  $acOnly=$command -in 'backup','prune-logs'
- $retry=switch($command){start{3} backup{2} default{0}}
+ $retry=switch($command){backup{2} default{0}}
  if($settings.DisallowStartIfOnBatteries -ne $acOnly -or $settings.StopIfGoingOnBatteries -or
     -not $settings.StartWhenAvailable -or $settings.ExecutionTimeLimit -ne 'PT0S' -or
     [int]$settings.MultipleInstances -ne 2 -or $settings.RestartCount -ne $retry -or

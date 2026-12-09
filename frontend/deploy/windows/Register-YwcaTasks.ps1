@@ -19,7 +19,7 @@ Assert-YwcaRuntime $node
 & $node (Join-Path $PSScriptRoot 'operations.mjs') verify-config --backend $backend --config $configPath --policy $policyPath
 if($LASTEXITCODE -ne 0){throw 'Protected operations configuration verification failed.'}
 $plans=@(
- @{Name=$TaskPrefix+' Backend';Command='start';Trigger=(New-ScheduledTaskTrigger -AtStartup)},
+ @{Name=$TaskPrefix+' Backend';Command='supervise';Trigger=(New-ScheduledTaskTrigger -AtStartup)},
  @{Name=$TaskPrefix+' Verified Backup';Command='backup';Trigger=(New-ScheduledTaskTrigger -Daily -At $time)},
  @{Name=$TaskPrefix+' Monitor';Command='monitor';Trigger=(New-ScheduledTaskTrigger -Once -At ([DateTime]::Now.AddMinutes(2)) -RepetitionInterval (New-TimeSpan -Minutes 5))},
  @{Name=$TaskPrefix+' Log Retention';Command='prune-logs';Trigger=(New-ScheduledTaskTrigger -Daily -At $time.AddMinutes(30))}
