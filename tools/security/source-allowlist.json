@@ -499,13 +499,13 @@
     },
     {
       "path": "frontend/deploy/windows/Register-YwcaTasks.ps1",
-      "size": 4036,
-      "sha256": "74c0743ab94e87be8ebfb369c460240eef2a21547ecd0f1dcd4a26826e171385"
+      "size": 3703,
+      "sha256": "18ba76e085176951ffc0e115dc3018ac56740cc1c7e28329a7eeedb88a2ed1b6"
     },
     {
       "path": "frontend/deploy/windows/Test-YwcaPowerShell.ps1",
-      "size": 1933,
-      "sha256": "02d7a6292ab3c6273bf078c6d6dc7825c777b7896aeeeae835ad033b5b375721"
+      "size": 2594,
+      "sha256": "5badfb3d9288639b783433aba174d0aaf8975db448c7a99893f95a65f0fdda28"
     },
     {
       "path": "frontend/deploy/windows/Uninstall-YwcaTasks.ps1",
@@ -519,13 +519,13 @@
     },
     {
       "path": "frontend/deploy/windows/WINDOWS_PRODUCTION_OPERATIONS.md",
-      "size": 11706,
-      "sha256": "2c78a7d80f30812f4757ccb0a6d24776662de8b6a65ce2c9133f169953257d06"
+      "size": 12050,
+      "sha256": "451ee50ff567f4f0e4d9be48e23b3f7338fa079765eebf986090924a1adcd96b"
     },
     {
       "path": "frontend/deploy/windows/Ywca-Common.ps1",
-      "size": 2036,
-      "sha256": "2599f75bf0e16ff5a65ce9c4bf95de003e1b045e8896322fb536a403a4cfc401"
+      "size": 2606,
+      "sha256": "3c80bc6d2ad7474f8c9f08f8ee902269577915736b94ba9a945c97343dccb86b"
     },
     {
       "path": "frontend/e2e/backend-worker.mjs",
@@ -900,7 +900,7 @@
     {
       "path": "tools/ci/run.mjs",
       "size": 9680,
-      "sha256": "4af9910e0a5333648dac23bad93109143c450ceaae044a54a8d65e13f89a5096"
+      "sha256": "51fc7df28448c97c42fd712b953247de1b5679f813a54690025bf170c838df5c"
     },
     {
       "path": "tools/ci/Select-PrivateTemp.ps1",

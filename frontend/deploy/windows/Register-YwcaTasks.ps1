@@ -19,10 +19,10 @@ Assert-YwcaRuntime $node
 & $node (Join-Path $PSScriptRoot 'operations.mjs') verify-config --backend $backend --config $configPath --policy $policyPath
 if($LASTEXITCODE -ne 0){throw 'Protected operations configuration verification failed.'}
 $plans=@(
- @{Name=$TaskPrefix+' Backend';Command='start';Trigger=(New-ScheduledTaskTrigger -AtStartup);Retry=3},
- @{Name=$TaskPrefix+' Verified Backup';Command='backup';Trigger=(New-ScheduledTaskTrigger -Daily -At $time);Retry=2},
- @{Name=$TaskPrefix+' Monitor';Command='monitor';Trigger=(New-ScheduledTaskTrigger -Once -At ([DateTime]::Now.AddMinutes(2)) -RepetitionInterval (New-TimeSpan -Minutes 5));Retry=0},
- @{Name=$TaskPrefix+' Log Retention';Command='prune-logs';Trigger=(New-ScheduledTaskTrigger -Daily -At $time.AddMinutes(30));Retry=0}
+ @{Name=$TaskPrefix+' Backend';Command='start';Trigger=(New-ScheduledTaskTrigger -AtStartup)},
+ @{Name=$TaskPrefix+' Verified Backup';Command='backup';Trigger=(New-ScheduledTaskTrigger -Daily -At $time)},
+ @{Name=$TaskPrefix+' Monitor';Command='monitor';Trigger=(New-ScheduledTaskTrigger -Once -At ([DateTime]::Now.AddMinutes(2)) -RepetitionInterval (New-TimeSpan -Minutes 5))},
+ @{Name=$TaskPrefix+' Log Retention';Command='prune-logs';Trigger=(New-ScheduledTaskTrigger -Daily -At $time.AddMinutes(30))}
 )
 foreach($plan in $plans){if(Get-ScheduledTask -TaskName $plan.Name -ErrorAction SilentlyContinue){throw 'An installation task already exists. Review it; no task is overwritten.'}}
 $principal=New-ScheduledTaskPrincipal -UserId $RunAs -LogonType S4U -RunLevel Limited
@@ -33,8 +33,7 @@ if($PSCmdlet.ShouldProcess($TaskPrefix,'Register four unattended tasks; do not l
  foreach($plan in $plans){
   $arguments=Get-YwcaActionArguments $plan.Command $backend $configPath $policyPath
   $action=New-ScheduledTaskAction -Execute $node -Argument $arguments -WorkingDirectory $backend
-  if($plan.Retry -gt 0){$settings=New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount $plan.Retry -RestartInterval (New-TimeSpan -Minutes 2) -StartWhenAvailable}
-  else{$settings=New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero) -StartWhenAvailable}
+  $settings=New-YwcaTaskSettings -Command $plan.Command
   $settings.Enabled=$false
   Register-ScheduledTask -TaskName $plan.Name -Action $action -Trigger $plan.Trigger -Principal $principal -Settings $settings | Out-Null
   $created += $plan.Name

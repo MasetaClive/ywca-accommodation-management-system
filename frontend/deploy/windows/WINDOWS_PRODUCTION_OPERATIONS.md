@@ -51,3 +51,5 @@ On an isolated recovery host: decrypt into protected local NTFS; match database 
 ## Safe uninstallation
 
 Obtain maintenance approval, complete verified backup/recovery readiness, gracefully stop backend and wait for every owned task to finish. Run Uninstall-YwcaTasks only for the exact installed prefix/paths. It unregisters definitions only after identity/state verification and retains all data/config/evidence by default. Archive application release if desired. Optional removal of application directory, owned Firewall rule/certificates or business data is a separate explicit authorization with exact target validation; no recursive deletion is built into this tool.
+
+The backend and monitor can start on battery. Backup and log retention still start on AC, but a job already running can finish through an AC-to-battery transition. Keep the host awake for service availability. Windows sleep, Modern Standby, hibernation and battery exhaustion can interrupt availability independently of these task settings.
