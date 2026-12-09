@@ -7,7 +7,8 @@ import net from 'node:net';
 import {createHash,randomUUID,X509Certificate} from 'node:crypto';
 import {pathToFileURL,fileURLToPath} from 'node:url';
 import {createRequire} from 'node:module';
-import {spawnSync} from 'node:child_process';
+import {setTimeout as delay} from 'node:timers/promises';
+import {spawn,spawnSync} from 'node:child_process';
 
 // Windows production operations. No default installation paths or secret output.
 export const DEFAULT_POLICY=Object.freeze({backupRetentionDays:30,minimumBackups:7,logRetentionDays:30,maximumBackupAgeHours:26,minimumFreeGiB:10,minimumAvailableMemoryMiB:1024,certificateWarningDays:30});
@@ -177,5 +178,78 @@ async function maintenance(ctx,args){
   await waitForShutdown(ctx.config,request);
   return {event:'maintenance-stopped',graceful:true,markerRetained:true};
 }
-export async function main(argv){const command=argv[0],args={};for(let i=1;i<argv.length;i+=2){if(!argv[i]?.startsWith('--')||!argv[i+1])throw Error('Use named arguments with values.');args[argv[i].slice(2)]=argv[i+1];}if(!['start','backup','monitor','prune-logs','maintenance','verify-config'].includes(command))throw Error('Unknown operations command.');const ctx=await context(args);if(command==='start'){if(fs.existsSync(absolute(ctx.config.ACCOMMO_STOP_FILE))){console.log(JSON.stringify({event:'maintenance-start-suppressed',exitCode:0}));return 0;}ctx.resolveBackupDirectory(path.dirname(absolute(ctx.config.ACCOMMO_DB_PATH)));process.chdir(ctx.backend);await import(pathToFileURL(path.join(ctx.backend,'scripts/start-release.mjs')));return null;}if(command==='verify-config'){for(const key of ['ACCOMMO_DB_PATH','ACCOMMO_BACKUP_DIR','ACCOMMO_LOG_DIR','ACCOMMO_STOP_FILE','ACCOMMO_FRONTEND_DIR'])absolute(ctx.config[key]);for(const dir of [ctx.config.ACCOMMO_BACKUP_DIR,ctx.config.ACCOMMO_LOG_DIR,path.dirname(ctx.config.ACCOMMO_STOP_FILE),path.dirname(ctx.config.ACCOMMO_DB_PATH)])ctx.resolveBackupDirectory(dir);identity(ctx.config.ACCOMMO_DB_PATH);if(!fs.existsSync(path.join(ctx.config.ACCOMMO_FRONTEND_DIR,'index.html'))||!ctx.config.JWT_SECRET||Buffer.byteLength(ctx.config.JWT_SECRET)<32||ctx.config.ACCOMMO_ENABLE_SHIFT_POSTING_SCHEMA!=='0'||ctx.config.ACCOMMO_ENABLE_SHIFT_JOURNAL_SCHEMA!=='0')throw Error('Complete approved release configuration is required.');return {event:'operations-config-verified',runtime:process.version,mode:ctx.config.ACCOMMO_DEPLOYMENT};}if(command==='backup')return backup(ctx);if(command==='monitor')return monitor(ctx);if(command==='maintenance')return maintenance(ctx,args);const logs=ctx.resolveBackupDirectory(ctx.config.ACCOMMO_LOG_DIR);return {event:'log-retention-complete',removed:pruneApplicationLogs(logs,ctx.policy)};}
-if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){main(process.argv.slice(2)).then(result=>{if(result&&typeof result==='object'){console.log(JSON.stringify(result));if(result.healthy===false)process.exitCode=2;}}).catch(()=>{console.error(JSON.stringify({event:'operations-failed',message:'Operation failed. Preserve evidence and review protected configuration, permissions and task status; no secrets were logged.'}));process.exitCode=1;});}
+const spawnErrorCodes=new Set(['EACCES','EAGAIN','EINVAL','EMFILE','ENFILE','ENOENT','ENOMEM','EPERM']);
+function launchFailure(error,phase){
+  return {launchFailure:{phase,code:spawnErrorCodes.has(error?.code)?error.code:'UNKNOWN'}};
+}
+export function launchBackendChild(executable,args,options,launch=spawn){
+  return new Promise((resolve,reject)=>{
+    let child;
+    try{child=launch(executable,args,options);}
+    catch(error){resolve(launchFailure(error,'sync'));return;}
+    let started=false,failed,exited;
+    child.once('spawn',()=>{started=true;});
+    child.on('error',error=>{
+      // An error after launch is not an exit. Wait for positive termination evidence.
+      if(!started&&child.pid===undefined&&!failed)failed=launchFailure(error,'async');
+    });
+    child.once('exit',(code,signal)=>{exited={code,signal};});
+    child.once('close',()=>{
+      if(exited)resolve(exited);
+      else if(failed&&!started&&child.pid===undefined)resolve(failed);
+      else reject(Error('Child closure lacked confirmed launch failure or exit.'));
+    });
+  });
+}
+// Retry only a failed launch or an exited child. An unhealthy listener can still own the database.
+export async function superviseBackend({hasMarker,runChild,report,pause=delay}){
+  for(let attempt=0;attempt<=3;attempt++){
+    if(hasMarker()){
+      report('supervisor-maintenance-suppressed');
+      return 0;
+    }
+    const {code,signal,launchFailure}=await runChild();
+    const failure=launchFailure??{code,signal};
+    if(launchFailure)report('supervisor-launch-failed',{attempt:attempt+1,...launchFailure});
+    if(code===0||hasMarker()){
+      report('supervisor-stopped');
+      return 0;
+    }
+    if(attempt===3){
+      report('supervisor-retries-exhausted',failure);
+      return 1;
+    }
+    report('supervisor-retry',{retry:attempt+1,...failure});
+    await pause(5000);
+  }
+}
+async function supervise(ctx,args){
+  const marker=absolute(ctx.config.ACCOMMO_STOP_FILE);
+  const hasMarker=()=>fs.existsSync(marker);
+  ctx.resolveBackupDirectory(path.dirname(marker));
+  if(hasMarker())return 0;
+  const logs=ctx.resolveBackupDirectory(ctx.config.ACCOMMO_LOG_DIR);
+  const database=fs.realpathSync.native(absolute(ctx.config.ACCOMMO_DB_PATH));
+  const directory=ctx.resolveBackupDirectory(path.dirname(database));
+  const release=await acquireStartLock(directory,database+'.supervisor');
+  function report(event,fields={}){
+    const time=new Date().toISOString();
+    const filename=path.join(logs,'ywca-'+time.slice(0,10)+'.ndjson');
+    if(fs.existsSync(filename))identity(filename);
+    fs.appendFileSync(filename,JSON.stringify({time,event,...fields})+'\n',{mode:0o600});
+  }
+  try{
+    return await superviseBackend({
+      hasMarker,report,
+      runChild:()=>{
+        const childArgs=['start','--backend',ctx.backend,'--config',ctx.configFile];
+        if(args.policy)childArgs.push('--policy',absolute(args.policy));
+        return launchBackendChild(process.execPath,[fileURLToPath(import.meta.url),...childArgs],{
+          cwd:ctx.backend,stdio:'inherit',windowsHide:true
+        });
+      }
+    });
+  }finally{await release();}
+}
+export async function main(argv){const command=argv[0],args={};for(let i=1;i<argv.length;i+=2){if(!argv[i]?.startsWith('--')||!argv[i+1])throw Error('Use named arguments with values.');args[argv[i].slice(2)]=argv[i+1];}if(!['supervise','start','backup','monitor','prune-logs','maintenance','verify-config'].includes(command))throw Error('Unknown operations command.');const ctx=await context(args);if(command==='supervise')return supervise(ctx,args);if(command==='start'){if(fs.existsSync(absolute(ctx.config.ACCOMMO_STOP_FILE))){console.log(JSON.stringify({event:'maintenance-start-suppressed',exitCode:0}));return 0;}ctx.resolveBackupDirectory(path.dirname(absolute(ctx.config.ACCOMMO_DB_PATH)));process.chdir(ctx.backend);await import(pathToFileURL(path.join(ctx.backend,'scripts/start-release.mjs')));return null;}if(command==='verify-config'){for(const key of ['ACCOMMO_DB_PATH','ACCOMMO_BACKUP_DIR','ACCOMMO_LOG_DIR','ACCOMMO_STOP_FILE','ACCOMMO_FRONTEND_DIR'])absolute(ctx.config[key]);for(const dir of [ctx.config.ACCOMMO_BACKUP_DIR,ctx.config.ACCOMMO_LOG_DIR,path.dirname(ctx.config.ACCOMMO_STOP_FILE),path.dirname(ctx.config.ACCOMMO_DB_PATH)])ctx.resolveBackupDirectory(dir);identity(ctx.config.ACCOMMO_DB_PATH);if(!fs.existsSync(path.join(ctx.config.ACCOMMO_FRONTEND_DIR,'index.html'))||!ctx.config.JWT_SECRET||Buffer.byteLength(ctx.config.JWT_SECRET)<32||ctx.config.ACCOMMO_ENABLE_SHIFT_POSTING_SCHEMA!=='0'||ctx.config.ACCOMMO_ENABLE_SHIFT_JOURNAL_SCHEMA!=='0')throw Error('Complete approved release configuration is required.');return {event:'operations-config-verified',runtime:process.version,mode:ctx.config.ACCOMMO_DEPLOYMENT};}if(command==='backup')return backup(ctx);if(command==='monitor')return monitor(ctx);if(command==='maintenance')return maintenance(ctx,args);const logs=ctx.resolveBackupDirectory(ctx.config.ACCOMMO_LOG_DIR);return {event:'log-retention-complete',removed:pruneApplicationLogs(logs,ctx.policy)};}
+if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){main(process.argv.slice(2)).then(result=>{if(typeof result==='number'){process.exitCode=result;}else if(result&&typeof result==='object'){console.log(JSON.stringify(result));if(result.healthy===false)process.exitCode=2;}}).catch(()=>{console.error(JSON.stringify({event:'operations-failed',message:'Operation failed. Preserve evidence and review protected configuration, permissions and task status; no secrets were logged.'}));process.exitCode=1;});}
