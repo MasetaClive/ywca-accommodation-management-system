@@ -5,7 +5,7 @@ param([Parameter(Mandatory=$true)][string]$BackendDirectory,[Parameter(Mandatory
 Assert-YwcaAdministrator
 $backend=(Resolve-Path -LiteralPath $BackendDirectory).Path;$node=Resolve-YwcaFile $NodePath;$configPath=Resolve-YwcaFile $Config;$policyPath=Resolve-YwcaFile $Policy
 Assert-YwcaRuntime $node
-$arguments=Get-YwcaActionArguments 'start' $backend $configPath $policyPath
+$arguments=Get-YwcaActionArguments 'supervise' $backend $configPath $policyPath
 $task=Assert-YwcaTask $TaskName $node $arguments $backend
 if($task.State -ne 'Running'){throw 'Expected startup task is not running. Preserve state and investigate.'}
 if($PSCmdlet.ShouldProcess($TaskName,'Disable automatic relaunch and request protected graceful maintenance shutdown')){

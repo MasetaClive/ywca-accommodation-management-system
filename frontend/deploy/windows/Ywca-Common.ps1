@@ -26,3 +26,19 @@ function Assert-YwcaTask([string]$Name,[string]$Node,[string]$Arguments,[string]
  if($actions.Count -ne 1 -or $actions[0].Execute -ine $Node -or $actions[0].Arguments -cne $Arguments -or $actions[0].WorkingDirectory -ine $Backend){throw 'Task identity differs from the approved installation. No task was changed.'}
  return $task
 }
+
+function New-YwcaTaskSettings {
+ param([Parameter(Mandatory=$true)][ValidateSet('supervise','backup','monitor','prune-logs')][string]$Command)
+ $options=@{
+  MultipleInstances='IgnoreNew'
+  ExecutionTimeLimit=[TimeSpan]::Zero
+  StartWhenAvailable=$true
+  DontStopIfGoingOnBatteries=$true
+ }
+ if($Command -in 'supervise','monitor'){$options.AllowStartIfOnBatteries=$true}
+ if($Command -eq 'backup'){
+  $options.RestartCount=2
+  $options.RestartInterval=New-TimeSpan -Minutes 2
+ }
+ New-ScheduledTaskSettingsSet @options
+}

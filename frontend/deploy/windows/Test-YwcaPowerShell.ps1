@@ -14,7 +14,20 @@ $rejected=$false;try{Quote-YwcaArgument 'C:\unsafe"argument' | Out-Null}catch{$r
 $rejected=$false;try{Quote-YwcaArgument "unsafe`nargument" | Out-Null}catch{$rejected=$true};if(-not $rejected){throw 'Line break validation failed.'};$count++
 Assert-YwcaRuntime (Resolve-YwcaFile $NodePath);$count++
 $registration=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Register-YwcaTasks.ps1') -Raw
-foreach($pattern in @('LogonType S4U','RunLevel Limited','MultipleInstances IgnoreNew','RestartInterval \(New-TimeSpan -Minutes 2\)','New-ScheduledTaskTrigger -AtStartup','An installation task already exists')){if($registration -notmatch $pattern){throw 'Required task safeguard missing.'};$count++}
+foreach($pattern in @('LogonType S4U','RunLevel Limited','New-ScheduledTaskTrigger -AtStartup','An installation task already exists')){if($registration -notmatch $pattern){throw 'Required task safeguard missing.'};$count++}
+if($registration -notmatch 'New-YwcaTaskSettings -Command \$plan\.Command'){throw 'Registration must use the tested task settings.'}
+foreach($command in 'supervise','backup','monitor','prune-logs'){
+ $settings=New-YwcaTaskSettings -Command $command
+ $acOnly=$command -in 'backup','prune-logs'
+ $retry=switch($command){backup{2} default{0}}
+ if($settings.DisallowStartIfOnBatteries -ne $acOnly -or $settings.StopIfGoingOnBatteries -or
+    -not $settings.StartWhenAvailable -or $settings.ExecutionTimeLimit -ne 'PT0S' -or
+    [int]$settings.MultipleInstances -ne 2 -or $settings.RestartCount -ne $retry -or
+    ($retry -gt 0 -and $settings.RestartInterval -ne 'PT2M')){
+  throw ('Invalid scheduler settings: '+$command)
+ }
+ $count++
+}
 $all=(Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.ps1' | Where-Object {$_.Name -ne 'Test-YwcaPowerShell.ps1'} | ForEach-Object {Get-Content -LiteralPath $_.FullName -Raw}) -join "`n"
 foreach($forbidden in @('Stop-Process','taskkill','ExecutionPolicy Bypass','Set-ExecutionPolicy','Remove-Item')){if($all.Contains($forbidden)){throw 'Unsafe process/policy/destructive command present.'};$count++}
 @{status='PASS';powerShell=$PSVersionTable.PSVersion.ToString();assertions=$count;taskRegistrationExecuted=$false;operationalAccess=$false}|ConvertTo-Json -Compress
