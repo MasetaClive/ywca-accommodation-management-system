@@ -425,6 +425,70 @@
         "line": 71
       },
       "titleSha256": "fc9e9ad9c11ddb76e2c6ee9854513b24b33270dc0176d81f73dc970ea6575c78"
+    },
+    {
+      "id": "YWCA-STATE-001",
+      "source": {
+        "file": "final-functional-repairs/async-state.spec.mjs",
+        "line": 12
+      },
+      "titleSha256": "99b836be39633541bad04bbc2c8376cb13e49c010c9f209487f751754f686f6a"
+    },
+    {
+      "id": "YWCA-STATE-002",
+      "source": {
+        "file": "final-functional-repairs/async-state.spec.mjs",
+        "line": 19
+      },
+      "titleSha256": "ada78ce6454801bfad2b6d0a03a4f83cc421f53c05cdf2ff580680d1920b81d6"
+    },
+    {
+      "id": "YWCA-STATE-003",
+      "source": {
+        "file": "final-functional-repairs/async-state.spec.mjs",
+        "line": 26
+      },
+      "titleSha256": "4f230f983e25abf36ee7b9efa7f533d9dea20a9bd1bed090f23c739579750400"
+    },
+    {
+      "id": "YWCA-STATE-004",
+      "source": {
+        "file": "final-functional-repairs/async-state.spec.mjs",
+        "line": 30
+      },
+      "titleSha256": "15c8cb7d156da1d776d6cc0b45dc80fc4a24ecf8d0a60ea3cd06c3f0621963b5"
+    },
+    {
+      "id": "YWCA-STATE-005",
+      "source": {
+        "file": "final-functional-repairs/async-state.spec.mjs",
+        "line": 34
+      },
+      "titleSha256": "7b41847c41f873bbf291990b0552d20b276538237bb8ada27f92226a293b76af"
+    },
+    {
+      "id": "YWCA-STATE-006",
+      "source": {
+        "file": "final-functional-repairs/async-state.spec.mjs",
+        "line": 39
+      },
+      "titleSha256": "5eb5ebb691615b3e8538fa0a80d6f1c0a04e2d41444ca44fef633dc183a33507"
+    },
+    {
+      "id": "YWCA-STATE-007",
+      "source": {
+        "file": "final-functional-repairs/async-state.spec.mjs",
+        "line": 44
+      },
+      "titleSha256": "518ca6c4ca47817937af317c65bf697f432965475fdf49605fc7756dfa91c4b5"
+    },
+    {
+      "id": "YWCA-STATE-008",
+      "source": {
+        "file": "final-functional-repairs/async-state.spec.mjs",
+        "line": 48
+      },
+      "titleSha256": "7b2fd0ec543ba884d0efa860da69e8d8ccb7225c04f42574a337149a683fae44"
     }
   ]
 }

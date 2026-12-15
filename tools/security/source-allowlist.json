@@ -24,8 +24,8 @@
     },
     {
       "path": ".gitignore",
-      "size": 9597,
-      "sha256": "f95a2e8fa98bf2c53a5c108e9ebb7efaf2bd0e587857543db84c77bc1744c593"
+      "size": 9878,
+      "sha256": "1e5c9ca2d0da3c1fe11f4d203d6a3ba86bef5793cff1e26a346eafd2e137a5bb"
     },
     {
       "path": ".node-version",
@@ -73,14 +73,24 @@
       "sha256": "d9fcfc18fb0bd16305440104ea9ac9baf9080d2fc83bccc7e79879f83d74869e"
     },
     {
+      "path": "docs/production/ASYNC_STATE_INVENTORY.md",
+      "size": 29378,
+      "sha256": "0a82f81e0400bf739d2fecb93626aa905edb44455681540b19dcbb0e323ca769"
+    },
+    {
       "path": "docs/production/RELEASE_QUALIFICATION_DIAGNOSTICS.md",
       "size": 10236,
       "sha256": "649dc540f0989dc9ee6a73a0b1f174f78d502f9578fc19e17de8da4411f23874"
     },
     {
+      "path": "final-functional-repairs/async-state.spec.mjs",
+      "size": 12302,
+      "sha256": "05f67ff05ec711948bcd8af345148774cf1ba32f73893ac59e14beedb216fb12"
+    },
+    {
       "path": "final-functional-repairs/playwright.config.mjs",
-      "size": 484,
-      "sha256": "de79fa2bc24ba15c350845ae99d237242933ab8d4b860fa0f2515c41bded000e"
+      "size": 508,
+      "sha256": "09fbe4357a649d48185064e03bbf54bdd25a798b68b55ed9ead62092e0b48544"
     },
     {
       "path": "final-functional-repairs/qualification.spec.mjs",
@@ -639,8 +649,8 @@
     },
     {
       "path": "frontend/src/App.jsx",
-      "size": 166057,
-      "sha256": "fbc59e6eefdc54492742b3c3f2327e9bf1076349db91589726b32fd566ddf303"
+      "size": 180365,
+      "sha256": "e3c988b8ab2f00e2d1ea986c4283e035171e467c9424d4f6a8ea43fbe581df6f"
     },
     {
       "path": "frontend/src/assets/hero.png",
@@ -658,9 +668,14 @@
       "sha256": "5be21acd42eb7b896e517f4e0f0f11eb5c5d9e54fbbcebe9453f033008fcca6f"
     },
     {
+      "path": "frontend/src/asyncState.js",
+      "size": 3043,
+      "sha256": "afb4a6818e38beced475d407d88d086722547ecdc9f388d0ea54e77651c7bed5"
+    },
+    {
       "path": "frontend/src/BookingManagement.jsx",
-      "size": 7193,
-      "sha256": "065d4592195142995e0add19a7b435a574442ffb625e984b4af0891a89009865"
+      "size": 7209,
+      "sha256": "0ffec6407f9055d6c3e9f3e80800f96794117d4cd957098fd2328456dc8f9c35"
     },
     {
       "path": "frontend/src/checkInAvailability.js",
@@ -674,8 +689,8 @@
     },
     {
       "path": "frontend/src/EndOfShift.jsx",
-      "size": 15036,
-      "sha256": "29548c5fd48d28bd3b81b8c8c3eed3d06df06fd4d065f19aa4ab445ab75e7635"
+      "size": 17109,
+      "sha256": "2a2dd45a586ed049b85820bd2db8577b4094f3e1cef3eb0ba22cdc544c04643b"
     },
     {
       "path": "frontend/src/errorOwnership.js",
@@ -724,13 +739,13 @@
     },
     {
       "path": "frontend/src/requestScope.js",
-      "size": 580,
-      "sha256": "cd3417750e7fd7ae9efbb8c1876172675b64194764469b68de4ec8eb57f148bc"
+      "size": 622,
+      "sha256": "d4b0443647b2bd3f5635d044393af42f6d05f8cc4310212e082fad08f85c8fb5"
     },
     {
       "path": "frontend/src/RoomKeyManagement.jsx",
-      "size": 6303,
-      "sha256": "754d804c592a3c052403210d53d86aba7923df96d65727dd607fa19e38cdd508"
+      "size": 7499,
+      "sha256": "c8f01b0361d086edb2e609d505ef81b33f9d25f563fbdaf0ccb4cf900cd738c9"
     },
     {
       "path": "frontend/src/RoomKeys.css",
@@ -758,14 +773,24 @@
       "sha256": "4ceaaf02d967e3169f48b8e287c626f2a07cdfff72b8f826fe98163570d83522"
     },
     {
+      "path": "frontend/src/useAsyncState.js",
+      "size": 618,
+      "sha256": "5948f20d92846d925bc795c39eb8255d58fc46a4845e94743e414b336d9d9eda"
+    },
+    {
       "path": "frontend/src/useBoundedRefresh.js",
       "size": 721,
       "sha256": "53defbf4d3a6f00a44a8de45e05470f4cb146c3b7b7240ff7c8c69045eaaa48a"
     },
     {
+      "path": "frontend/tests/async-consistency.test.mjs",
+      "size": 22555,
+      "sha256": "bb8ac8eaad17ad9318199cb3f5008dd8ca155fd322be34793a3dd96ad805cf75"
+    },
+    {
       "path": "frontend/tests/bounded-refresh.test.mjs",
-      "size": 2792,
-      "sha256": "fba611a9d83e43f2ed58bcfdb576617a0a43b83c52b9013058905a1385f9b288"
+      "size": 2940,
+      "sha256": "579c5617080c8590c74ca8396b165430e081c8faac60290bfaf7f67965f6afae"
     },
     {
       "path": "frontend/tests/check-in-availability.test.mjs",
@@ -773,9 +798,14 @@
       "sha256": "cbed6bd14400510870d0e01a69a6861a0fe0a31a86de5cd8ff2a7ad333e1ae3b"
     },
     {
+      "path": "frontend/tests/component-async.test.mjs",
+      "size": 4049,
+      "sha256": "ff33c6be140f4dcac15113bffa99b57d8926a56949c51c67571687d0de45170a"
+    },
+    {
       "path": "frontend/tests/customer-booking.test.mjs",
-      "size": 14258,
-      "sha256": "251e1b5abd2f79ff6695f27e120115d0e77254e577c68747676c2a2ae1564719"
+      "size": 14456,
+      "sha256": "d9a90dc5c65e9643ebc8360e18e158829e0a02e19075e895ae1c0cba6bc96584"
     },
     {
       "path": "frontend/tests/e2e-isolation.test.mjs",
@@ -784,13 +814,18 @@
     },
     {
       "path": "frontend/tests/error-ownership.test.mjs",
-      "size": 4592,
-      "sha256": "02a0a25231aefeea43be9bb8f928a52fe92486378e57614ff671b9724d3f808b"
+      "size": 4723,
+      "sha256": "0a2966d02e5e9bfe2c063839ef7a6bac4086e10fc7f6b89a228b2d872d131d51"
     },
     {
       "path": "frontend/tests/final-session.test.mjs",
-      "size": 2417,
-      "sha256": "00df2b0724e06db21f5446e37a937ed4bb5ed4cbd8392b7e1e9e9de245e5c8b7"
+      "size": 2517,
+      "sha256": "b114dbfbafdc64bbe9c2dc0e94339c05f0a86ee9817e378387f2d376191ad4be"
+    },
+    {
+      "path": "frontend/tests/helpers/async-harness.mjs",
+      "size": 5252,
+      "sha256": "36efccfd09db75829d702456948b7a4d8a4f9ec63dfaead7259dee420cef4aed"
     },
     {
       "path": "frontend/tests/journal-download.test.mjs",
@@ -804,8 +839,8 @@
     },
     {
       "path": "frontend/tests/login-payload.test.mjs",
-      "size": 3175,
-      "sha256": "50e4610648a0e0400a553388aaac9dd4947866c33687cb59d3d962659eea9055"
+      "size": 3270,
+      "sha256": "3da1433c696534581105451a332677a993836b8ce0b7ba3610824d17c8d7400a"
     },
     {
       "path": "frontend/tests/login-readiness.test.mjs",
@@ -814,8 +849,8 @@
     },
     {
       "path": "frontend/tests/read-error-ownership.test.mjs",
-      "size": 5436,
-      "sha256": "0254881f0c58fe77662ec574e711d0b7e166eb8a14763b826eea02702f492e1a"
+      "size": 5531,
+      "sha256": "90bf6d5ce214f478aa46f3cda3d6534b6745504304c76911fb0afa6dc0f24365"
     },
     {
       "path": "frontend/tests/room-key-scanning.test.mjs",
@@ -894,13 +929,13 @@
     },
     {
       "path": "tools/ci/browser-test-catalog.json",
-      "size": 12937,
-      "sha256": "725bb5591e13c07aab7d24c35101960e4952cb6f1dc3b0415b9173c71ec5b30c"
+      "size": 14937,
+      "sha256": "d97325b7c8a3a5f1e10b5e89e07f0185bca9cf2a50880dbf3f45bdd9a2ad58a3"
     },
     {
       "path": "tools/ci/diagnostics.mjs",
-      "size": 8856,
-      "sha256": "9f6582a26280f40dac59f7a07511a6fe1f837a6ed97148b006bf13bd1f833d31"
+      "size": 8904,
+      "sha256": "0b2bbb9b917ce1a4e31a8ce459f02adf9e12091ec50f65b153febbf3ba8f2c08"
     },
     {
       "path": "tools/ci/edge-version.mjs",
@@ -910,7 +945,7 @@
     {
       "path": "tools/ci/evidence.test.mjs",
       "size": 8285,
-      "sha256": "34595cc394a84aa77df8446da77b3f11a567c5270b3f18979f9d0d9ddc228e2e"
+      "sha256": "f0bf656a9806d26d3cdeb1340caf73d856e0cd465a362f6df8651ea6f906d06c"
     },
     {
       "path": "tools/ci/Parse-Scripts.ps1",
@@ -919,8 +954,8 @@
     },
     {
       "path": "tools/ci/policy.mjs",
-      "size": 2297,
-      "sha256": "5d3e93a9be622f2368c321de330f9cc324c6c045d8cee26c50bd6bd1b67b58a6"
+      "size": 2298,
+      "sha256": "bb54df32e7f9c210c55fac89915bff42505f9760a5a40c50b7e5b48f2e80db55"
     },
     {
       "path": "tools/ci/policy.test.mjs",
@@ -955,7 +990,7 @@
     {
       "path": "tools/ci/run.mjs",
       "size": 11208,
-      "sha256": "659b65fed3a122a40d957e5e7c5fe167b001743d823176c4ff5485bc4d38636e"
+      "sha256": "d97abb77b8f31340e355f21c3a3c4ec0dc57803528a4571f050094b68ed15d1c"
     },
     {
       "path": "tools/ci/Select-PrivateTemp.ps1",

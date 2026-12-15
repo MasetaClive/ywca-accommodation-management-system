@@ -1,4 +1,4 @@
-import {createRequestScope,staleRequest} from '../src/requestScope.js';
+import {installAsyncContext} from './helpers/async-harness.mjs'; import {createRequestScope,staleRequest} from '../src/requestScope.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -42,7 +42,7 @@ function setup({ mode = 'new', clientId = '', guestName = '', failRegistration =
     crypto: { randomUUID: () => 'isolated-key' },
     error: '',
     setError(value) { context.error = value; },
-    setInfo(value) { context.info = value; },
+    setInfo(value) { context.info = typeof value==='function'?value(context.info):value; },
     setRegisteringCustomer(value) { context.registeringCustomer = value; },
     setCreatingBooking(value) { context.creatingBooking = value; },
     setCheckingIn(value) { context.checkingIn = value; },
@@ -78,7 +78,7 @@ function setup({ mode = 'new', clientId = '', guestName = '', failRegistration =
       return { bookingId: 9 };
     },
   });
-  vm.runInContext(handlers.join('\n'), context);
+  installAsyncContext(context);vm.runInContext(handlers.join('\n'), context);
   return { context, requests };
 }
 
@@ -235,7 +235,7 @@ test('non-JSON HTTP failures show safe useful messages and status, never HTML', 
     const context = vm.createContext({ API_BASE_URL: 'http://isolated.test/api', token: 'isolated-token',sessionRequests:{current:createRequestScope()},AbortController,staleRequest,clearSession(){},
       fetch: async () => new Response('<html>Internal stack trace</html>', { status }),
     });
-    vm.runInContext(apiRequestSource, context);
+    installAsyncContext(context);vm.runInContext(apiRequestSource, context);
     await assert.rejects(context.apiRequest('/payments/12/acknowledgment'), error => {
       assert.equal(error.status, status);
       assert.match(error.message, new RegExp('HTTP ' + status));
@@ -250,7 +250,7 @@ test('JSON backend errors are preserved with HTTP status', async () => {
   const context = vm.createContext({ API_BASE_URL: 'http://isolated.test/api', token: 'isolated-token',sessionRequests:{current:createRequestScope()},AbortController,staleRequest,clearSession(){},
     fetch: async () => new Response(JSON.stringify({ message: 'Booking not found.' }), { status: 404 }),
   });
-  vm.runInContext(apiRequestSource, context);
+  installAsyncContext(context);vm.runInContext(apiRequestSource, context);
   await assert.rejects(context.apiRequest('/payments'), /Booking not found\. \(HTTP 404\)/);
 });
 

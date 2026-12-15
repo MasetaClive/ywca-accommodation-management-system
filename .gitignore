@@ -20,7 +20,9 @@
 !/business-audit/legacy-edits.test.mjs
 !/business-audit/playwright.audit.config.mjs
 !/business-audit/related-edges.test.mjs
+!/docs/production/ASYNC_STATE_INVENTORY.md
 !/docs/production/RELEASE_QUALIFICATION_DIAGNOSTICS.md
+!/final-functional-repairs/async-state.spec.mjs
 !/final-functional-repairs/playwright.config.mjs
 !/final-functional-repairs/qualification.spec.mjs
 !/final-functional-repairs/repairs.spec.mjs
@@ -144,6 +146,7 @@
 !/frontend/src/assets/hero.png
 !/frontend/src/assets/react.svg
 !/frontend/src/assets/vite.svg
+!/frontend/src/asyncState.js
 !/frontend/src/checkInAvailability.js
 !/frontend/src/errorOwnership.js
 !/frontend/src/g.js
@@ -157,13 +160,17 @@
 !/frontend/src/roomKeyScan.js
 !/frontend/src/staffValidation.js
 !/frontend/src/ui-theme.css
+!/frontend/src/useAsyncState.js
 !/frontend/src/useBoundedRefresh.js
+!/frontend/tests/async-consistency.test.mjs
 !/frontend/tests/bounded-refresh.test.mjs
 !/frontend/tests/check-in-availability.test.mjs
+!/frontend/tests/component-async.test.mjs
 !/frontend/tests/customer-booking.test.mjs
 !/frontend/tests/e2e-isolation.test.mjs
 !/frontend/tests/error-ownership.test.mjs
 !/frontend/tests/final-session.test.mjs
+!/frontend/tests/helpers/async-harness.mjs
 !/frontend/tests/journal-download.test.mjs
 !/frontend/tests/legacy-checkout.test.mjs
 !/frontend/tests/login-payload.test.mjs
