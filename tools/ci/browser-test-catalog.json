@@ -1,0 +1,406 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Reviewed synthetic test identities; no raw test titles or runtime data",
+  "tests": [
+    {
+      "id": "YWCA-BASE-001",
+      "source": {
+        "file": "frontend/e2e/workflows.spec.mjs",
+        "line": 4
+      },
+      "titleSha256": "340d747ddfcf52577b5f4faffe6214aa63167207b8f4ffc313381dce94b17cb6"
+    },
+    {
+      "id": "YWCA-BASE-002",
+      "source": {
+        "file": "frontend/e2e/workflows.spec.mjs",
+        "line": 8
+      },
+      "titleSha256": "e418399848211487242e2263475c614cc1e2742b674af2556ba9ff5060bb7495"
+    },
+    {
+      "id": "YWCA-BASE-003",
+      "source": {
+        "file": "frontend/e2e/workflows.spec.mjs",
+        "line": 13
+      },
+      "titleSha256": "f42fe3a7ea7bfac735f304c58869967042eef6544407225f09f12f5d8ec8f57b"
+    },
+    {
+      "id": "YWCA-BASE-004",
+      "source": {
+        "file": "frontend/e2e/workflows.spec.mjs",
+        "line": 18
+      },
+      "titleSha256": "484feedddc6f79e6e3cdc6bd7d78992be4b64a8799d433e585098a6d1ed24af0"
+    },
+    {
+      "id": "YWCA-BASE-005",
+      "source": {
+        "file": "frontend/e2e/workflows.spec.mjs",
+        "line": 22
+      },
+      "titleSha256": "ce609b5c5d864a7c4cac5ea5600b3b807f809d05bfcb5cd884544828d008f068"
+    },
+    {
+      "id": "YWCA-BASE-006",
+      "source": {
+        "file": "frontend/e2e/workflows.spec.mjs",
+        "line": 32
+      },
+      "titleSha256": "3237a77f3e8e1eca853009a8769267bd7479d9a8c5c310aa2e4c744049ce6865"
+    },
+    {
+      "id": "YWCA-BASE-007",
+      "source": {
+        "file": "frontend/e2e/workflows.spec.mjs",
+        "line": 32
+      },
+      "titleSha256": "117380c1b645212e204be973726bf1b991d1399318322dd98b78dc2d2b531083"
+    },
+    {
+      "id": "YWCA-BASE-008",
+      "source": {
+        "file": "frontend/e2e/workflows.spec.mjs",
+        "line": 32
+      },
+      "titleSha256": "c8127daae107dfab44100ee3fd734e1139e09c6af28d9e96a2fc349b1c3e54d5"
+    },
+    {
+      "id": "YWCA-BASE-009",
+      "source": {
+        "file": "frontend/e2e/workflows.spec.mjs",
+        "line": 45
+      },
+      "titleSha256": "6d85f731e739d032851400dfc094e12f2bafb3a3adb28acb06b09209d54951ee"
+    },
+    {
+      "id": "YWCA-BASE-010",
+      "source": {
+        "file": "frontend/e2e/workflows.spec.mjs",
+        "line": 54
+      },
+      "titleSha256": "79672aaa03d2a177a3d0aaf0608f80242594b1fa0bb1917ed0c80a828f7224aa"
+    },
+    {
+      "id": "YWCA-BASE-011",
+      "source": {
+        "file": "frontend/e2e/workflows.spec.mjs",
+        "line": 60
+      },
+      "titleSha256": "b12dab74eb37897ad77acef3f39ca40e111c9fe1219592e71c869ef836e01f1f"
+    },
+    {
+      "id": "YWCA-BASE-012",
+      "source": {
+        "file": "frontend/e2e/workflows.spec.mjs",
+        "line": 77
+      },
+      "titleSha256": "c3c45509bddec10459bd2f6539e489e3ae31e7c52b69c145ea3e9e3de96c7e4e"
+    },
+    {
+      "id": "YWCA-BASE-013",
+      "source": {
+        "file": "frontend/e2e/workflows.spec.mjs",
+        "line": 85
+      },
+      "titleSha256": "8ec55daafe7cba8ee31ef10d7ef3f7ea2b4a9702b6a381484273af52d544782b"
+    },
+    {
+      "id": "YWCA-BASE-014",
+      "source": {
+        "file": "frontend/e2e/workflows.spec.mjs",
+        "line": 90
+      },
+      "titleSha256": "6e8c2646a6157235f892c6e7105558cee63922fb3821788095c19f2bf7599020"
+    },
+    {
+      "id": "YWCA-BASE-015",
+      "source": {
+        "file": "frontend/e2e/workflows.spec.mjs",
+        "line": 99
+      },
+      "titleSha256": "2468b5c57f38d834652684a4b3ade18ddf8ea5794f3f8c832a4bda708b705058"
+    },
+    {
+      "id": "YWCA-BASE-016",
+      "source": {
+        "file": "frontend/e2e/workflows.spec.mjs",
+        "line": 159
+      },
+      "titleSha256": "4ea4cd6f770c0aa4c07119aa433c7217d09a1a558a39ed93ae84360870667861"
+    },
+    {
+      "id": "YWCA-KEY-001",
+      "source": {
+        "file": "frontend/e2e/barcodes.spec.mjs",
+        "line": 6
+      },
+      "titleSha256": "45b209c1450f7c79f7e431329cfd81e8505a692e28cbbc36e52be6680e7f9e36"
+    },
+    {
+      "id": "YWCA-KEY-002",
+      "source": {
+        "file": "frontend/e2e/barcodes.spec.mjs",
+        "line": 24
+      },
+      "titleSha256": "3d34463059b14fc7e060c18e62c1ced1188095186bbb07e7bc7dc09812df1bfc"
+    },
+    {
+      "id": "YWCA-KEY-003",
+      "source": {
+        "file": "frontend/e2e/barcodes.spec.mjs",
+        "line": 55
+      },
+      "titleSha256": "afb54fd80505a761b0def4a37f9a07f4edf10ab1b823e4c1c9e01f5e64e6e4f3"
+    },
+    {
+      "id": "YWCA-KEY-004",
+      "source": {
+        "file": "frontend/e2e/barcodes.spec.mjs",
+        "line": 67
+      },
+      "titleSha256": "e436f744401e7289005beaa920d5e061d924ccbc7ed94eff50fddaca8820dad8"
+    },
+    {
+      "id": "YWCA-KEY-005",
+      "source": {
+        "file": "frontend/e2e/barcodes.spec.mjs",
+        "line": 75
+      },
+      "titleSha256": "24519afa9ad263f3dcb127d607ef030f7babe6b85d28e04d3bddc7bae23a7faf"
+    },
+    {
+      "id": "YWCA-MANUAL-001",
+      "source": {
+        "file": "manual-acceptance-repairs/manual.spec.mjs",
+        "line": 4
+      },
+      "titleSha256": "eea6ee08fa7945a678343c580b4361bc16a259a99ba8b72a312c1728a05fc82c"
+    },
+    {
+      "id": "YWCA-MANUAL-002",
+      "source": {
+        "file": "manual-acceptance-repairs/manual.spec.mjs",
+        "line": 9
+      },
+      "titleSha256": "8ac870517b72464c9436c24d15e501f9c3f66830f813266c170eb99a06e0bc17"
+    },
+    {
+      "id": "YWCA-MANUAL-003",
+      "source": {
+        "file": "manual-acceptance-repairs/manual.spec.mjs",
+        "line": 14
+      },
+      "titleSha256": "254d89372b60da826415a6aef64f26ba25e57ae61cb00a7926e203352dc2b94b"
+    },
+    {
+      "id": "YWCA-BUSINESS-001",
+      "source": {
+        "file": "business-audit/browser-notes.spec.mjs",
+        "line": 2
+      },
+      "titleSha256": "b8e2d293cbc35a82b7fbbc11877aae9365741ec075fe3750f63503dd519a21f7"
+    },
+    {
+      "id": "YWCA-BUSINESS-002",
+      "source": {
+        "file": "business-audit/browser-notes.spec.mjs",
+        "line": 4
+      },
+      "titleSha256": "80b83cd5ce1ab2b26cc75bab0196b12783cea3a6061fbd0a61dee54003a1757a"
+    },
+    {
+      "id": "YWCA-BUSINESS-003",
+      "source": {
+        "file": "business-audit/browser-notes.spec.mjs",
+        "line": 6
+      },
+      "titleSha256": "26ca29221d51ae08ce8ee06665d8d86dced9923fba5102aa4e2d9afd16ef03e1"
+    },
+    {
+      "id": "YWCA-UI-001",
+      "source": {
+        "file": "ui-redesign/ui.spec.mjs",
+        "line": 6
+      },
+      "titleSha256": "971e6467596cbdc9d6edca611a19f927a1768aec803c7934d298a7d1093b0b2c"
+    },
+    {
+      "id": "YWCA-REPAIR-001",
+      "source": {
+        "file": "final-functional-repairs/repairs.spec.mjs",
+        "line": 13
+      },
+      "titleSha256": "538d3515af21ff2f44e497943c7352dd7dd0e1a8ef5da24f0a5fa52e549952c3"
+    },
+    {
+      "id": "YWCA-REPAIR-002",
+      "source": {
+        "file": "final-functional-repairs/repairs.spec.mjs",
+        "line": 17
+      },
+      "titleSha256": "8bf4cd3af5912f0bc091abf4f76adde0b8f354380d5edde3bed1fdbbaa206854"
+    },
+    {
+      "id": "YWCA-REPAIR-003",
+      "source": {
+        "file": "final-functional-repairs/repairs.spec.mjs",
+        "line": 21
+      },
+      "titleSha256": "d7430958f8be06a20ae12b4bfa4b156eee114ebea68e0d75efadb03ad17432d1"
+    },
+    {
+      "id": "YWCA-REPAIR-004",
+      "source": {
+        "file": "final-functional-repairs/repairs.spec.mjs",
+        "line": 25
+      },
+      "titleSha256": "e45c175f2f53152e09908d9ce6cae488db93affee3d8857aa93df133724e9e16"
+    },
+    {
+      "id": "YWCA-REPAIR-005",
+      "source": {
+        "file": "final-functional-repairs/repairs.spec.mjs",
+        "line": 29
+      },
+      "titleSha256": "32a0d78e6a2c5cf4fb8fc4095d1fa0a2cec816538c1fea0898fe7c64deb357f4"
+    },
+    {
+      "id": "YWCA-REPAIR-006",
+      "source": {
+        "file": "final-functional-repairs/repairs.spec.mjs",
+        "line": 33
+      },
+      "titleSha256": "a5adbf3deba77a711cd4f5cf553098ddbca8eae69bd81e8a4fc5304352b2ce37"
+    },
+    {
+      "id": "YWCA-REPAIR-007",
+      "source": {
+        "file": "final-functional-repairs/repairs.spec.mjs",
+        "line": 37
+      },
+      "titleSha256": "026360380baf01970594c73e12eb36d31dffc08fa70505bc4a56abe2db3b4e13"
+    },
+    {
+      "id": "YWCA-REPAIR-008",
+      "source": {
+        "file": "final-functional-repairs/repairs.spec.mjs",
+        "line": 41
+      },
+      "titleSha256": "c7472074a448b0e726e3ab7c2cc077e00caf653beef20b7c275f2a5985a52d57"
+    },
+    {
+      "id": "YWCA-REPAIR-009",
+      "source": {
+        "file": "final-functional-repairs/repairs.spec.mjs",
+        "line": 45
+      },
+      "titleSha256": "527bb86fe62691ebea0bdda2e012c6f66f2f186d6c7efc52796f889de9bc7c5c"
+    },
+    {
+      "id": "YWCA-REPAIR-010",
+      "source": {
+        "file": "final-functional-repairs/repairs.spec.mjs",
+        "line": 49
+      },
+      "titleSha256": "3642d5c84de00847ab3a99ca3601d0a2f02ebe3908057667f8b8877c3676f159"
+    },
+    {
+      "id": "YWCA-REPAIR-011",
+      "source": {
+        "file": "final-functional-repairs/repairs.spec.mjs",
+        "line": 53
+      },
+      "titleSha256": "fc6c83f2dcdf88466da16488510cbff298642f10ed81a45eef9af88f1c94d6bf"
+    },
+    {
+      "id": "YWCA-REPAIR-012",
+      "source": {
+        "file": "final-functional-repairs/repairs.spec.mjs",
+        "line": 57
+      },
+      "titleSha256": "d33607413cb84d2e3f5fb1fcab850a8c0613b3ba6a5b0ae4a4823954940187c4"
+    },
+    {
+      "id": "YWCA-REPAIR-013",
+      "source": {
+        "file": "final-functional-repairs/repairs.spec.mjs",
+        "line": 62
+      },
+      "titleSha256": "2f028d81afe9290258367e473ec61648ccff31ca17405d8bf4b38c78f57b2e0c"
+    },
+    {
+      "id": "YWCA-REPAIR-014",
+      "source": {
+        "file": "final-functional-repairs/repairs.spec.mjs",
+        "line": 66
+      },
+      "titleSha256": "3602c9c10df3de7e9f6c0ded06ee342872ef787ff0a047707c5506943522cf3e"
+    },
+    {
+      "id": "YWCA-LAN-001",
+      "source": {
+        "file": "lan-readiness-repairs/lan.spec.mjs",
+        "line": 15
+      },
+      "titleSha256": "fdc71ecb1d00a3fd2dab9486b6fcba15dc45a2981b649ad22d44c27a50283062"
+    },
+    {
+      "id": "YWCA-LAN-002",
+      "source": {
+        "file": "lan-readiness-repairs/lan.spec.mjs",
+        "line": 27
+      },
+      "titleSha256": "c14349f1d3ef8ee327670af96fac301b110bfcaa3f48c2e9657afb82a1891fe5"
+    },
+    {
+      "id": "YWCA-LAN-003",
+      "source": {
+        "file": "lan-readiness-repairs/lan.spec.mjs",
+        "line": 40
+      },
+      "titleSha256": "5bc086ef9f1ef160636be939efc65b0e4dac48bebb17ddf5adb7be6f62dd6d82"
+    },
+    {
+      "id": "YWCA-OWN-001",
+      "source": {
+        "file": "final-functional-repairs/qualification.spec.mjs",
+        "line": 23
+      },
+      "titleSha256": "7aa7ef66a01b3a0c3c709ae51abfc0e86b500517ced56e4357633e845ceef6fe"
+    },
+    {
+      "id": "YWCA-OWN-002",
+      "source": {
+        "file": "final-functional-repairs/qualification.spec.mjs",
+        "line": 23
+      },
+      "titleSha256": "98c547de4f59e901448460613b008a078ef29ee0aec11dff0ae13960b36c1ea5"
+    },
+    {
+      "id": "YWCA-OWN-003",
+      "source": {
+        "file": "final-functional-repairs/qualification.spec.mjs",
+        "line": 23
+      },
+      "titleSha256": "8018fe1333434b7a49c2460a2afb9e0ddcfd0a54648c37f9d218e669315a2249"
+    },
+    {
+      "id": "YWCA-OWN-004",
+      "source": {
+        "file": "final-functional-repairs/qualification.spec.mjs",
+        "line": 23
+      },
+      "titleSha256": "1fc3321939c0c86068e059b65c3267906d9ed91ba32f6e2edd5b44fe1d94d65a"
+    },
+    {
+      "id": "YWCA-OWN-005",
+      "source": {
+        "file": "final-functional-repairs/qualification.spec.mjs",
+        "line": 57
+      },
+      "titleSha256": "c8763748023d3ac00d3b039688c64cda9ada27ec06243018d23ca825d6dfcf73"
+    }
+  ]
+}

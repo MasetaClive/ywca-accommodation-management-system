@@ -1,3 +1,4 @@
+import {createErrorOwnership} from './errorOwnership.js';
 import {useBoundedRefresh} from './useBoundedRefresh.js';
 import {flushSync} from 'react-dom';
 import {createRequestScope,stopRequestScope,staleRequest,fieldsFromError} from './requestScope.js';
@@ -159,7 +160,10 @@ function Application({invalidateSession}) {
 
   const [systemSettingsForm, setSystemSettingsForm] = useState({ system_name: "", currency: "", tax_rate: "" });
 
-  const [error, setError] = useState("");
+  const [error, setErrorState] = useState("");
+  const errorOwnership=useRef(null);
+  if(!errorOwnership.current)errorOwnership.current=createErrorOwnership(setErrorState);
+  const errorOwner=errorOwnership.current,setError=errorOwner.set;
   const [info, setInfo] = useState("");
   const [loading, setLoading] = useState(false);
   const [now, setNow] = useState(new Date());
@@ -258,6 +262,7 @@ function Application({invalidateSession}) {
   }
   async function readDashboard(authToken = token, {operationSaved=false,background=false}={}) {
     if (!authToken) return;
+    const owner=errorOwner.capture();
     if(!background)setLoading(true);
     try {
       const data = await apiRequest("/dashboard", background?{signal:AbortSignal.timeout(8000)}:{}, authToken);
@@ -269,7 +274,7 @@ function Application({invalidateSession}) {
         currency: data.settings.currency || "USD",
         tax_rate: data.settings.tax_rate || "0.0",
       });
-      if(await loadClients(authToken,{operationSaved,background})===false)throw new Error("Customer list could not refresh.");
+      if(await loadClients(authToken,{operationSaved,background,errorGeneration:owner})===false)throw new Error("Customer list could not refresh.");
       try {
         const p = await apiRequest("/payment-policy", background?{signal:AbortSignal.timeout(8000)}:{}, authToken);
         setPolicy(p);
@@ -280,24 +285,25 @@ function Application({invalidateSession}) {
           accepted_methods: (p.acceptedMethods || []).join(", "),
         });
       } catch { /* ignore until logged in */ }
-      if(!operationSaved&&!background)setError("");
+      if(!operationSaved&&!background)errorOwner.setIfCurrent(owner,"");
       return true;
     } catch (requestError) {
-      if(!background&&requestError.name!=="AbortError")setError((operationSaved?"The operation was saved, but the dashboard could not refresh. Refresh data before continuing. ":"")+requestError.message);
+      if(!background&&requestError.name!=="AbortError")errorOwner.setIfCurrent(owner,(operationSaved?"The operation was saved, but the dashboard could not refresh. Refresh data before continuing. ":"")+requestError.message);
       return false;
     } finally {
       if(!background)setLoading(false);
     }
   }
 
-  async function loadClients(authToken = token,{operationSaved=false,background=false}={}) {
+  async function loadClients(authToken = token,{operationSaved=false,background=false,errorGeneration=errorOwner.capture()}={}) {
+    const owner=errorGeneration;
     try {
       const data = await apiRequest("/clients", background?{signal:AbortSignal.timeout(8000)}:{}, authToken);
       setClients(data.clients || []);
       setCustomerTypesEnabled(!!data.customerTypesEnabled);
       return true;
     } catch (err) {
-      if(!background&&err.name!=="AbortError")setError((operationSaved?"The operation was saved, but customers could not refresh. ":"")+err.message);
+      if(!background&&err.name!=="AbortError")errorOwner.setIfCurrent(owner,(operationSaved?"The operation was saved, but customers could not refresh. ":"")+err.message);
       return false;
     }
   }
@@ -581,6 +587,7 @@ function Application({invalidateSession}) {
 
   async function loadAdminData(tab,{operationSaved=false,background=false}={}) {
     if(!background)setError("");
+    const owner=errorOwner.capture();
     try {
       if (tab === "users") {
         const data = await apiRequest("/admin/users");
@@ -604,7 +611,7 @@ function Application({invalidateSession}) {
         setAdminSummary(s);
       }
     } catch (err) {
-      if(!background&&err.name!=="AbortError")setError((operationSaved?"The operation was saved, but the list could not refresh. Refresh data before continuing. ":"")+err.message);
+      if(!background&&err.name!=="AbortError")errorOwner.setIfCurrent(owner,(operationSaved?"The operation was saved, but the list could not refresh. Refresh data before continuing. ":"")+err.message);
       return false;
     }
   }

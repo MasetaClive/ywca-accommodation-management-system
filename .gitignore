@@ -20,7 +20,9 @@
 !/business-audit/legacy-edits.test.mjs
 !/business-audit/playwright.audit.config.mjs
 !/business-audit/related-edges.test.mjs
+!/docs/production/RELEASE_QUALIFICATION_DIAGNOSTICS.md
 !/final-functional-repairs/playwright.config.mjs
+!/final-functional-repairs/qualification.spec.mjs
 !/final-functional-repairs/repairs.spec.mjs
 !/final-functional-repairs/review-check.mjs
 !/final-functional-repairs/run.mjs
@@ -117,6 +119,7 @@
 !/frontend/e2e/backend-worker.mjs
 !/frontend/e2e/barcodes.spec.mjs
 !/frontend/e2e/fixtures.mjs
+!/frontend/e2e/login-readiness.mjs
 !/frontend/e2e/operationalSnapshot.mjs
 !/frontend/e2e/run.mjs
 !/frontend/e2e/verify-operational.mjs
@@ -142,6 +145,7 @@
 !/frontend/src/assets/react.svg
 !/frontend/src/assets/vite.svg
 !/frontend/src/checkInAvailability.js
+!/frontend/src/errorOwnership.js
 !/frontend/src/g.js
 !/frontend/src/index.css
 !/frontend/src/journalDownload.js
@@ -158,10 +162,12 @@
 !/frontend/tests/check-in-availability.test.mjs
 !/frontend/tests/customer-booking.test.mjs
 !/frontend/tests/e2e-isolation.test.mjs
+!/frontend/tests/error-ownership.test.mjs
 !/frontend/tests/final-session.test.mjs
 !/frontend/tests/journal-download.test.mjs
 !/frontend/tests/legacy-checkout.test.mjs
 !/frontend/tests/login-payload.test.mjs
+!/frontend/tests/login-readiness.test.mjs
 !/frontend/tests/room-key-scanning.test.mjs
 !/frontend/tests/staff-validation.test.mjs
 !/frontend/vite.config.js
@@ -182,11 +188,15 @@
 !/tools/ci/Test-Runtime.ps1
 !/tools/ci/Validate-ReleaseActor.ps1
 !/tools/ci/action-pins.json
+!/tools/ci/browser-test-catalog.json
 !/tools/ci/diagnostics.mjs
+!/tools/ci/edge-version.mjs
+!/tools/ci/evidence.test.mjs
 !/tools/ci/policy.mjs
 !/tools/ci/policy.test.mjs
 !/tools/ci/private-temp-probe.mjs
 !/tools/ci/private-temp.test.mjs
+!/tools/ci/public-evidence.mjs
 !/tools/ci/release-authorization.test.mjs
 !/tools/ci/run.mjs
 !/tools/ci/verify-runtime.mjs
