@@ -788,7 +788,7 @@ function Application({invalidateSession}) {
       const bookingId = Number(paymentForm.bookingId);
       if (!Number.isInteger(bookingId) || bookingId <= 0 || !Number.isFinite(Number(paymentForm.amount)) || Number(paymentForm.amount) <= 0 || !/^\d+(?:\.\d{1,2}0*)?$/.test(String(paymentForm.amount).trim())) throw new Error("Select a valid booking and enter a positive payment amount with at most two decimal places.");
       if (["zipit", "bank_transfer"].includes(paymentForm.method) && !paymentForm.reference.trim()) throw new Error("ZIPIT and bank transfer require a payment reference / POP (text).");
-      const signature = JSON.stringify(paymentForm);
+      const signature = JSON.stringify({bookingId,amount:Number(paymentForm.amount),method:paymentForm.method,reference:paymentForm.reference.trim()});
       const attempt=await paymentAttemptFor(user.id,signature,()=>crypto.randomUUID());paymentAttempt.current=attempt;
 
       const res = await apiRequest("/payments", {
