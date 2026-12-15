@@ -73,7 +73,6 @@ export default function BookingManagement({bookings, rooms, apiRequest, onChange
       const result = await apiRequest('/bookings/' + id + '/' + mode,{method:'POST',body:JSON.stringify(body)});
       setPanel(null);
       setQuote(null);
-      setInfo(result.message);
       await onChanged(booking.id, mode, result.message);
     });
   }

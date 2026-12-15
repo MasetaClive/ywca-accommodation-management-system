@@ -195,8 +195,8 @@ function Application({invalidateSession}) {
   function savedInfo(message){if(sessionRequests.current.active)setInfo(previous=>previous&&previous!==message?previous+' '+message:message);}
   function savedWarning(message,owner){if(!errorOwner.setIfCurrent(owner,message))savedInfo(message);}
   function mutationTicket(key,keys=[]){
-    const request=readTicket('mutation:'+key,['activeTab','adminSubTab','formModalKey',...keys]),receiptSequence=receiptRequests.current.sequence;let owner=errorOwner.capture();
-    return {...request,get owner(){return owner;},receiptCurrent(){return request.active()&&receiptRequests.current.sequence===receiptSequence;},claim(){owner=errorOwner.capture();},fail(error){if(request.active()&&error.name!=='AbortError'){if(!request.current()||!errorOwner.setIfCurrent(owner,error.message))savedInfo('An earlier operation failed: '+error.message);}},saved(message){if(request.active())savedInfo(message);}};
+    const request=readTicket('mutation:'+key,['activeTab','adminSubTab','formModalKey',...keys]);let receiptSequence=receiptRequests.current.sequence,owner=errorOwner.capture();
+    return {...request,get owner(){return owner;},receiptCurrent(){return request.active()&&receiptRequests.current.sequence===receiptSequence;},receiptInvalidated(before,after){if(request.active()&&receiptSequence===before)receiptSequence=after;},claim(){owner=errorOwner.capture();},fail(error){if(request.active()&&error.name!=='AbortError'){if(!request.current()||!errorOwner.setIfCurrent(owner,error.message))savedInfo('An earlier operation failed: '+error.message);}},saved(message){if(request.active())savedInfo(message);}};
   }
   function invalidateBusinessReads(path,body,known={}){
     let payload={};try{payload=typeof body==='string'?JSON.parse(body):{};}catch{}
@@ -266,6 +266,7 @@ function Application({invalidateSession}) {
 
   async function apiRequest(path, options = {}, authToken = token) {
     const scope=sessionRequests.current;
+    const {receiptInvalidated,...httpOptions}=options;
     if(!scope.active)throw staleRequest();
     const mutation=options.method&&!['GET','HEAD'].includes(options.method.toUpperCase())&&!path.endsWith('/amendment-quote');
     const controller=new AbortController();if(!mutation)scope.controllers.add(controller);
@@ -274,7 +275,7 @@ function Application({invalidateSession}) {
     if(options.signal?.aborted)controller.abort();
     try {
       let response;
-      try {response=await fetch(`${API_BASE_URL}${path}`,{...options,cache:'no-store',signal:controller.signal,headers:{'Content-Type':'application/json',...(options.headers||{}),...(authToken?{Authorization:`Bearer ${authToken}`}:{})}});}
+      try {response=await fetch(`${API_BASE_URL}${path}`,{...httpOptions,cache:'no-store',signal:controller.signal,headers:{'Content-Type':'application/json',...(options.headers||{}),...(authToken?{Authorization:`Bearer ${authToken}`}:{})}});}
       catch(error){if(!mutation&&(error.name==='AbortError'||controller.signal.aborted||!scope.active))throw staleRequest();throw new Error('Cannot reach the backend. Check the connection and retry with the same payment details to avoid a duplicate.',{cause:error});}
       const body=await response.json().catch(()=>({}));
       if(!mutation&&(!scope.active||controller.signal.aborted))throw staleRequest();
@@ -285,7 +286,7 @@ function Application({invalidateSession}) {
         if(scope.active&&authToken&&(response.status===401||response.status===403&&(body.code==='ACCOUNT_INVALIDATED'||message==='Account is disabled or its role has changed.')))clearSession();
         throw error;
       }
-      if(scope.active&&options.method==='POST'&&/^\/payments\/\d+\/(void|verify)$/.test(path)){invalidateReceipts();receiptChannel.current?.postMessage({paymentChanged:true});}
+      if(scope.active&&options.method==='POST'&&/^\/payments\/\d+\/(void|verify)$/.test(path)){const before=receiptRequests.current.sequence;invalidateReceipts();receiptInvalidated?.(before,receiptRequests.current.sequence);receiptChannel.current?.postMessage({paymentChanged:true});}
       if(mutation){invalidateBusinessReads(path,undefined,changes);if(!scope.active&&typeof window!=='undefined'&&typeof CustomEvent==='function')window.dispatchEvent(new CustomEvent('ywca-saved-after-session',{detail:{path,...changes}}));}
       return body;
     } finally {scope.controllers.delete(controller);options.signal?.removeEventListener('abort',abort);}
@@ -820,7 +821,7 @@ function Application({invalidateSession}) {
   async function verifyPayment(id, status) {
     const operation=mutationTicket('verifyPayment'+':'+id,['paymentForm']);
     try {
-      const result = await apiRequest(`/payments/${id}/verify`, { method: "POST", body: JSON.stringify({ status }) }); if(!operation.active())return;
+      const result = await apiRequest(`/payments/${id}/verify`, { method: "POST", body: JSON.stringify({ status }), receiptInvalidated:operation.receiptInvalidated }); if(!operation.active())return;
       operation.saved(`Payment ${status}.`);
       if (result.receiptNumber&&operation.current()&&operation.receiptCurrent()) await lookupReceipt(result.receiptNumber);
       if (operation.current()&&paymentForm.bookingId) await loadConfirmation(Number(paymentForm.bookingId));
@@ -1415,7 +1416,7 @@ function Application({invalidateSession}) {
         {/* ALERTS AND LOADING STATE */}
         <div className="alert-container">
           {error && <div className="alert alert-error" role="alert"> {error}</div>}
-          {info && <div className="alert alert-info" role="status">ℹ {info}</div>}
+          {info && <div className="alert alert-info" role="status">ℹ <span>{info}</span></div>}
           {loading && <div className="loading-pill">⏳ Synchronizing with local data server...</div>}
         </div>
 
