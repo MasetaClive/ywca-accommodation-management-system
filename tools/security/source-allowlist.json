@@ -75,7 +75,7 @@
     {
       "path": "docs/production/ASYNC_STATE_INVENTORY.md",
       "size": 29378,
-      "sha256": "7987a73e5b7fffc4cde95227a247799c1f0a4d083551b8bf7c79113beb47e336"
+      "sha256": "7b6c5ce154cc7d61042ce7cfa97029fa62f310f191027d97a794330a7866d7d8"
     },
     {
       "path": "docs/production/RELEASE_QUALIFICATION_DIAGNOSTICS.md",
@@ -649,8 +649,8 @@
     },
     {
       "path": "frontend/src/App.jsx",
-      "size": 180774,
-      "sha256": "063602ded8084f52b0f50f3a4e9c57adcaada28743e46b03e18fea00fbc94f0d"
+      "size": 180841,
+      "sha256": "9cc27ed8b04a911c529ddd3bbb56675afee0413f63a19f1d76c80267cc55664d"
     },
     {
       "path": "frontend/src/assets/hero.png",
@@ -784,8 +784,8 @@
     },
     {
       "path": "frontend/tests/async-consistency.test.mjs",
-      "size": 24882,
-      "sha256": "53305a136169a72603342fc7d73ecc51fe5639226af2b0f053c16588d389e9b9"
+      "size": 26206,
+      "sha256": "2b120e85732458b72f62da947bacdbb77380e55128aaaf564a38d70c171ffe1f"
     },
     {
       "path": "frontend/tests/bounded-refresh.test.mjs",
@@ -824,8 +824,8 @@
     },
     {
       "path": "frontend/tests/helpers/async-harness.mjs",
-      "size": 5252,
-      "sha256": "36efccfd09db75829d702456948b7a4d8a4f9ec63dfaead7259dee420cef4aed"
+      "size": 5304,
+      "sha256": "6269cec54e3f47f3a2945d39993c0796f69d2e0cc51b7ecd6a62908950d3a4d0"
     },
     {
       "path": "frontend/tests/journal-download.test.mjs",
@@ -955,7 +955,7 @@
     {
       "path": "tools/ci/policy.mjs",
       "size": 2298,
-      "sha256": "ccd62539f7d860d05089e33ef0e9787e9d599d2db4d80fd7ef9af18fe0abf810"
+      "sha256": "ee5d1fee349a4af6d4f1e1911987d2e79e63a46b36e3a6f0d5520500f6754642"
     },
     {
       "path": "tools/ci/policy.test.mjs",

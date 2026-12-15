@@ -510,7 +510,7 @@ function Application({invalidateSession}) {
   useBoundedRefresh({active:!!token&&(['dashboard','payments','members','rooms'].includes(activeTab)||(activeTab==='admin'&&adminSubTab==='rooms')),viewKey:activeTab+adminSubTab,read:()=>refreshCurrentView({background:true})});
 
   async function loadConfirmation(bookingId) {
-    confirmationTarget.current=Number(bookingId);
+    setConfirmCard(null);confirmationTarget.current=Number(bookingId);
     const owner=errorOwner.capture(),request=readTicket('confirmation',[],()=>confirmationTarget.current===Number(bookingId));
     try{const data=await apiRequest(`/bookings/${bookingId}/confirmation`);if(request.current())setConfirmCard(data);}
     catch(error){if(request.current()&&error.name!=='AbortError')errorOwner.setIfCurrent(owner,error.message);}
@@ -525,7 +525,7 @@ function Application({invalidateSession}) {
   async function lookupReceipt(keyOverride){
     let owner=errorOwner.capture(),request=null;const sequence=++receiptRequests.current.sequence;
     try{
-      setError('');owner=errorOwner.capture();const key=typeof keyOverride==='string'&&keyOverride.trim()?keyOverride.trim():receiptLookup.trim();
+      setError('');owner=errorOwner.capture();setReceiptView(null);const key=typeof keyOverride==='string'&&keyOverride.trim()?keyOverride.trim():receiptLookup.trim();
       if(!key)throw Error('Enter a receipt number or payment ID.');
       if(typeof keyOverride==='string'){receiptLookupOwner.current=key;setReceiptLookup(key);}
       request=readTicket('receipt-lookup',[],()=>receiptLookupOwner.current===key);
@@ -565,7 +565,7 @@ function Application({invalidateSession}) {
   async function loadFinancialReport() {
     const request=readTicket('financial',['reportFilters']);asyncState.invalidate('balances');
     if(!reportFilters.from||!reportFilters.to){setError('Select a From and To date first.');return;}
-    setError('');const owner=errorOwner.capture();
+    setError('');setFinancialReport(null);const owner=errorOwner.capture();
     try{
       const qs=new URLSearchParams(reportFilters);
       const [financial,income,methods,balances]=await Promise.all([apiRequest(`/admin/reports/financial?${qs}`),apiRequest(`/admin/reports/income-by-period?${qs}`),apiRequest(`/admin/reports/payments-by-method?${qs}`),apiRequest('/admin/reports/outstanding-balances')]);
