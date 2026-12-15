@@ -111,7 +111,7 @@ The original historical release failure remains INCONCLUSIVE. These independentl
 - Dashboard children inherit error ownership and cannot start/apply through an obsolete parent. Settings/policy clean baselines preserve edits made before or during refresh. Customer detail sequences preserve selection and dirty notes. A same-customer notes save is serialized; different customers remain independent.
 - Loading leases are owned per resource and aggregated only for the shared indicator. An older finalizer cannot clear a newer or unrelated active lease. Invalidated leases are removed. Existing mutation busy refs/disabled controls serialize their local modal/scan/shift actions; busy flags do not govern backend success.
 - Saved-operation warnings fall back to the existing info channel when a newer validation owns the error, rather than disappearing or replacing it. No new payment/receipt authority is granted.
-- Payment retry identity is account-scoped and persists only a random key under a SHA256 parameter fingerprint in tab storage. Raw payment details, passwords and JWTs are not stored there. Confirmed current completion releases its own identity. Unknown/stale outcomes retain it; no automatic retry is introduced.
+- Payment retry identity is account-scoped and persists only a random key under a SHA256 parameter fingerprint in tab storage. Raw payment details, passwords and JWTs are not stored there. A confirmed successful response releases only its exact attempt identity, regardless of navigation or session closure. Unknown outcomes retain it; an older response cannot clear a newer attempt. No automatic retry is introduced.
 
 ## Supporting components and synchronous promise callbacks
 

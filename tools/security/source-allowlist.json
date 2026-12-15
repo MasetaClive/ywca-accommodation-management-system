@@ -74,8 +74,8 @@
     },
     {
       "path": "docs/production/ASYNC_STATE_INVENTORY.md",
-      "size": 30183,
-      "sha256": "17335b11152bdbfd05063cec58e15a41c32331eb2d3be6ab036ce9e792edf4eb"
+      "size": 30288,
+      "sha256": "00428986e62967cea41dd571bd29351435ea16ae0e7653e81bec71c07aa15a4f"
     },
     {
       "path": "docs/production/RELEASE_QUALIFICATION_DIAGNOSTICS.md",
@@ -84,8 +84,8 @@
     },
     {
       "path": "final-functional-repairs/async-state.spec.mjs",
-      "size": 12305,
-      "sha256": "008ccd26f073b1c59a01a3461384ce97ac74a7493ca39f01cb5a045ae5f9edd4"
+      "size": 12374,
+      "sha256": "a0afafd8de51b60f3f25d09fa70072c6c6a87a87b2f6b52218b98b41b58964d6"
     },
     {
       "path": "final-functional-repairs/playwright.config.mjs",
@@ -309,8 +309,8 @@
     },
     {
       "path": "frontend/backend/src/server.js",
-      "size": 109976,
-      "sha256": "aeb51613297ce925ddce03e0a09f57b7b687eb673d96834274eed8bfd68a1f3c"
+      "size": 110131,
+      "sha256": "f147022df99f3bf28a34566b8a3900c14de1a4355a02029576859e21ba5264cc"
     },
     {
       "path": "frontend/backend/src/sqlite-backup.js",
@@ -444,8 +444,8 @@
     },
     {
       "path": "frontend/backend/tests/p0.test.mjs",
-      "size": 8775,
-      "sha256": "be548544e53bd72f333d956f55987d7068a42dae271cb43fd8fda90c3f7d6f2f"
+      "size": 10631,
+      "sha256": "21bb2b375b7833256b63097d09ee18a9fb59baed312d5577a0b3671b6bb6ed5c"
     },
     {
       "path": "frontend/backend/tests/p0f.test.mjs",
@@ -649,8 +649,8 @@
     },
     {
       "path": "frontend/src/App.jsx",
-      "size": 181763,
-      "sha256": "7b95f3944ab5725e5369d731ad87c0ea593cdb5fd94029abe1eab05afe33a84c"
+      "size": 182237,
+      "sha256": "5722db7084343e10e40749e586480d16eb1b474dac8c124ef24122f1fdaf1e10"
     },
     {
       "path": "frontend/src/assets/hero.png",
@@ -784,8 +784,8 @@
     },
     {
       "path": "frontend/tests/async-consistency.test.mjs",
-      "size": 28554,
-      "sha256": "89682fbc0ad2957a86bd1644ff6eac13c96fdfa07e845c2d08c53a5a4f74ace8"
+      "size": 31438,
+      "sha256": "80ebf6aec5fbdfd1d70baeb023583e6ed6eae789b4dca22f3686be79ba7ed661"
     },
     {
       "path": "frontend/tests/bounded-refresh.test.mjs",
@@ -804,8 +804,8 @@
     },
     {
       "path": "frontend/tests/customer-booking.test.mjs",
-      "size": 14456,
-      "sha256": "d9a90dc5c65e9643ebc8360e18e158829e0a02e19075e895ae1c0cba6bc96584"
+      "size": 14474,
+      "sha256": "d1f2e1b42431211ee7e77119f408fb887538245afe7a68dc48f9827e17367b29"
     },
     {
       "path": "frontend/tests/e2e-isolation.test.mjs",
@@ -955,7 +955,7 @@
     {
       "path": "tools/ci/policy.mjs",
       "size": 2298,
-      "sha256": "62e4c7ce8536c57abcad881a4c7393cc27b6d9255fe00d60f3d02c21a0cf98b5"
+      "sha256": "a4ed8e94dc691d48f83306116aa35bf3d2e2ebad38620519db71decc14e68387"
     },
     {
       "path": "tools/ci/policy.test.mjs",

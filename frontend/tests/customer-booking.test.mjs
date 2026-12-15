@@ -72,7 +72,7 @@ function setup({ mode = 'new', clientId = '', guestName = '', failRegistration =
         if (failRegistration) throw new Error('Registration failed');
         return { clientId: 42 };
       }
-      if (url === '/payments') return { paymentId: 12 };
+      if (url === '/payments') return { paymentId: 12, status:'pending' };
       if (url.endsWith('/verify')) return { receiptNumber: 'RCP-2030-000012' };
       if (url.endsWith('/acknowledgment')) return { kind: 'acknowledgment', receipt: { paymentStatus: 'pending' } };
       return { bookingId: 9 };

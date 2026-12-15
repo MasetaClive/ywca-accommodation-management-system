@@ -801,17 +801,24 @@ function Application({invalidateSession}) {
           reference: paymentForm.reference || undefined,
           idempotencyKey: attempt.key,
         }),
-      }); if(!operation.active())return;
-      if(operation.active()&&operation.current()){finishPaymentAttempt(user.id,signature,attempt);if(paymentAttempt.current===attempt)paymentAttempt.current=null;}
+      });
+      finishPaymentAttempt(user.id,signature,attempt);if(paymentAttempt.current===attempt)paymentAttempt.current=null;
+      if(!operation.active())return;
       const updateDraft=operation.current(),receiptSequence=receiptRequests.current.sequence;
       const expectedPaymentForm={...paymentForm,amount:"",reference:""};
       const followup=updateDraft?readTicket('payment-followup',['activeTab','adminSubTab','formModalKey'],()=>JSON.stringify(viewContext.current.paymentForm)===JSON.stringify(expectedPaymentForm)):null;
       if(updateDraft){setReceiptView(null);setPaymentForm(p => ({ ...p, amount: "", reference: "" }));}
-      operation.saved(`Payment #${res.paymentId} recorded as pending — manager verification required before check-in.`);
+      const paymentStatus=res.voidedAt?'voided':res.status;
+      const feedback=paymentStatus==='pending'
+        ? `Payment #${res.paymentId} ${res.duplicate?'remains pending':'recorded as pending'} — manager verification required before check-in.`
+        : ['verified','rejected','voided'].includes(paymentStatus)
+          ? `Payment #${res.paymentId} is already ${paymentStatus}.`
+          : `Payment #${res.paymentId} was saved. Refresh payments to confirm its status.`;
+      operation.saved(feedback+(res.duplicate?' Retry returned the existing payment; no new payment was recorded.':''));
       await loadDashboard(undefined,{operationSaved:true,errorGeneration:operation.owner});
       if(followup?.current())await loadConfirmation(bookingId);
       try {
-        if(followup?.current()&&receiptRequests.current.sequence===receiptSequence)await openAcknowledgment(res.paymentId);
+        if(paymentStatus==='pending'&&followup?.current()&&receiptRequests.current.sequence===receiptSequence)await openAcknowledgment(res.paymentId);
       } catch (error) {
         if(operation.active()&&error.name!=='AbortError')savedWarning(`Payment #${res.paymentId} was saved as pending. Do not record it again. Its acknowledgment could not be loaded: ${error.message}`,operation.owner);
       }

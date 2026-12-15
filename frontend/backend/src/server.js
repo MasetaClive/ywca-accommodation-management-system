@@ -852,7 +852,7 @@ app.post("/api/payments", requireRole(["manager", "matron"]), (req, res) => {
   }
   const now = new Date().toISOString();
   try {
-    const id = runInTransaction(() => {
+    const payment = runInTransaction(() => {
       const current = db.prepare("SELECT status,cancelled_at FROM bookings WHERE id=?").get(parsed.data.bookingId);
       if (!current || current.status === "checked-out" || current.cancelled_at) throw Object.assign(new Error("Cannot take payment for a closed or cancelled stay."),{status:409});
       if (parsed.data.idempotencyKey) {
@@ -860,16 +860,16 @@ app.post("/api/payments", requireRole(["manager", "matron"]), (req, res) => {
         if (dup) {
           if(dup.booking_id!==parsed.data.bookingId || decimalCents(dup.amount)!==decimalCents(parsed.data.amount) || canonicalMethod(dup.method)!==canon || (dup.reference||'').trim()!==(parsed.data.reference||'').trim() || dup.created_by_user_id!==req.user.sub)
             throw Object.assign(new Error('This payment request key was already used for different details. Reload and review before recording another payment.'),{status:409});
-          return Number(dup.id);
+          return {paymentId:Number(dup.id),status:dup.status,voidedAt:dup.voided_at||null,duplicate:true,message:"Existing payment returned; no new payment recorded."};
         }
       }
       const result = db
         .prepare("INSERT INTO payments (booking_id, amount, method, paid_at, created_by_user_id, status, reference, idempotency_key) VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)")
         .run(parsed.data.bookingId, parsed.data.amount, canon, now, req.user.sub, parsed.data.reference || null, parsed.data.idempotencyKey || null);
       audit(req.user.sub, "record-payment", "payment", Number(result.lastInsertRowid), { bookingId:parsed.data.bookingId,method:parsed.data.method,status:"pending" });
-      return Number(result.lastInsertRowid);
+      return {paymentId:Number(result.lastInsertRowid),status:"pending",duplicate:false,message:"Payment recorded as pending verification."};
     });
-    return res.status(201).json({ paymentId: id, status: "pending", message: "Payment recorded as pending verification." });
+    return res.status(201).json(payment);
   } catch (err) {
     if (err.status) return res.status(err.status).json({message:err.message});
     const msg = String(err.message || "");
