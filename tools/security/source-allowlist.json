@@ -24,8 +24,8 @@
     },
     {
       "path": ".gitignore",
-      "size": 9550,
-      "sha256": "e5ff69428c7364b6768af3ff8bfe4578de148086486f4cbf3ce4feec43297c01"
+      "size": 9597,
+      "sha256": "f95a2e8fa98bf2c53a5c108e9ebb7efaf2bd0e587857543db84c77bc1744c593"
     },
     {
       "path": ".node-version",
@@ -74,8 +74,8 @@
     },
     {
       "path": "docs/production/RELEASE_QUALIFICATION_DIAGNOSTICS.md",
-      "size": 5765,
-      "sha256": "a8b9306f75fd6ef950d656197b173124ee640c401955e4f891fed4dd669a8845"
+      "size": 8996,
+      "sha256": "72059a815c1f940355072853d36bc60e0016a79af8972cc17a5ade73bf1b6552"
     },
     {
       "path": "final-functional-repairs/playwright.config.mjs",
@@ -84,8 +84,8 @@
     },
     {
       "path": "final-functional-repairs/qualification.spec.mjs",
-      "size": 5798,
-      "sha256": "4b0cf65c6c03a660877f87790ba983e0aea89d417f7c75fd1b447b28ee5f7f9f"
+      "size": 7963,
+      "sha256": "99f646e501ae60c31ad15f4a730590e81361b354ff85e9e69396ca8d81e42ad5"
     },
     {
       "path": "final-functional-repairs/repairs.spec.mjs",
@@ -639,8 +639,8 @@
     },
     {
       "path": "frontend/src/App.jsx",
-      "size": 165448,
-      "sha256": "9513113f95d461eac49e93f7816498aa26fc5ed2ee673331f191c7a94b1a4e71"
+      "size": 166057,
+      "sha256": "fbc59e6eefdc54492742b3c3f2327e9bf1076349db91589726b32fd566ddf303"
     },
     {
       "path": "frontend/src/assets/hero.png",
@@ -813,6 +813,11 @@
       "sha256": "9a64f662bfbc5b20879f25630af04e420640b301905214c659d8abad891b2f9c"
     },
     {
+      "path": "frontend/tests/read-error-ownership.test.mjs",
+      "size": 5436,
+      "sha256": "0254881f0c58fe77662ec574e711d0b7e166eb8a14763b826eea02702f492e1a"
+    },
+    {
       "path": "frontend/tests/room-key-scanning.test.mjs",
       "size": 3948,
       "sha256": "389dcd296b8895f732ff3f4517c048c3cb24e90bb666515a3c2bc785f75138a1"
@@ -889,8 +894,8 @@
     },
     {
       "path": "tools/ci/browser-test-catalog.json",
-      "size": 12172,
-      "sha256": "8d5f38070ad42e62399341047492af7b2ef3ba8bc96ec22d97e53b4e7d262d14"
+      "size": 12937,
+      "sha256": "725bb5591e13c07aab7d24c35101960e4952cb6f1dc3b0415b9173c71ec5b30c"
     },
     {
       "path": "tools/ci/diagnostics.mjs",
@@ -905,7 +910,7 @@
     {
       "path": "tools/ci/evidence.test.mjs",
       "size": 7536,
-      "sha256": "ef8efd389f8c9cdeef34ad04caf6cbf3585ea5eeca1631603b6541e048a855a2"
+      "sha256": "adc197d9e2a1ce4b23277f8c80e637fe4b724dbc2b26e78e86826e4b90736a83"
     },
     {
       "path": "tools/ci/Parse-Scripts.ps1",
@@ -915,7 +920,7 @@
     {
       "path": "tools/ci/policy.mjs",
       "size": 2297,
-      "sha256": "f19116a452344030e2ccdf40e108b67351b1fcb6c1e003d7106f90c569c32546"
+      "sha256": "5d3e93a9be622f2368c321de330f9cc324c6c045d8cee26c50bd6bd1b67b58a6"
     },
     {
       "path": "tools/ci/policy.test.mjs",
@@ -950,7 +955,7 @@
     {
       "path": "tools/ci/run.mjs",
       "size": 11208,
-      "sha256": "ec5425e6456f5d89762cbbd9778454fd452eff86d68a11ebfe522dfbcce04a7f"
+      "sha256": "659b65fed3a122a40d957e5e7c5fe167b001743d823176c4ff5485bc4d38636e"
     },
     {
       "path": "tools/ci/Select-PrivateTemp.ps1",

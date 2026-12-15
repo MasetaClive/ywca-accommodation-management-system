@@ -309,13 +309,14 @@ function Application({invalidateSession}) {
   }
 
   async function loadClientDetail(id,refresh=false) {
+    const owner=errorOwner.capture();
     if(refresh&&clientSelection.current!==id)return;
     if(!refresh){clientSelection.current=id;setSelectedClient(id);setShowEditClientModal(false);}
     const sequence=++clientRequest.current;
     try {setLoading(true);const data=await apiRequest(`/clients/${id}`);
       if(sequence!==clientRequest.current||clientSelection.current!==id)return;
       setClientDetail(data);
-    } catch(err){if(sequence===clientRequest.current&&err.name!=='AbortError')setError(err.message);}
+    } catch(err){if(sequence===clientRequest.current&&err.name!=='AbortError')errorOwner.setIfCurrent(owner,err.message);}
     finally {if(sequence===clientRequest.current)setLoading(false);}
   }
   function openClientEditor(){
@@ -478,10 +479,11 @@ function Application({invalidateSession}) {
   useBoundedRefresh({active:!!token&&(['dashboard','payments','members','rooms'].includes(activeTab)||(activeTab==='admin'&&adminSubTab==='rooms')),viewKey:activeTab+adminSubTab,read:()=>refreshCurrentView({background:true})});
 
   async function loadConfirmation(bookingId) {
+    const owner=errorOwner.capture();
     try {
       const c = await apiRequest(`/bookings/${bookingId}/confirmation`);
       setConfirmCard(c);
-    } catch (e) { setError(e.message); }
+    } catch (e) { errorOwner.setIfCurrent(owner,e.message); }
   }
 
   function invalidateReceipts(){receiptRequests.current.sequence++;setReceiptView(null);setReceiptPrintView(null);receiptOverlay.current?.removeAttribute('data-print-authorized');}
@@ -491,18 +493,20 @@ function Application({invalidateSession}) {
     return apiRequest(view.kind==='acknowledgment'?`/payments/${id}/acknowledgment`:`/receipts/${id}`);
   }
   async function lookupReceipt(keyOverride){
+    let owner=errorOwner.capture();
     const sequence=++receiptRequests.current.sequence;
-    try {setError('');const key=typeof keyOverride==='string'&&keyOverride.trim()?keyOverride.trim():receiptLookup.trim();
+    try {setError('');owner=errorOwner.capture();const key=typeof keyOverride==='string'&&keyOverride.trim()?keyOverride.trim():receiptLookup.trim();
       if(!key)throw new Error('Enter a receipt number or payment ID.');
       const data=await apiRequest(`/receipts/${encodeURIComponent(key)}`);
       if(sequence!==receiptRequests.current.sequence)throw staleRequest();
       setReceiptView(data);
-    }catch(error){if(error.name!=='AbortError')setError(error.message);}
+    }catch(error){if(error.name!=='AbortError')errorOwner.setIfCurrent(owner,error.message);}
   }
   async function printReceipt(){
+    let owner=errorOwner.capture();
     const sequence=++receiptRequests.current.sequence;
-    try {setError('');setReceiptPrintView(null);const data=await freshDocument(receiptView);if(sequence!==receiptRequests.current.sequence)throw staleRequest();setReceiptPrintView(data);}
-    catch(error){if(error.name!=='AbortError')setError(error.message);}
+    try {setError('');owner=errorOwner.capture();setReceiptPrintView(null);const data=await freshDocument(receiptView);if(sequence!==receiptRequests.current.sequence)throw staleRequest();setReceiptPrintView(data);}
+    catch(error){if(error.name!=='AbortError')errorOwner.setIfCurrent(owner,error.message);}
   }
   async function openAcknowledgment(id){
     const sequence=++receiptRequests.current.sequence;
@@ -525,12 +529,13 @@ function Application({invalidateSession}) {
   }
 
   async function loadFinancialReport() {
+    let owner=errorOwner.capture();
     if (!reportFilters.from || !reportFilters.to) {
       setError("Select a From and To date first.");
       return;
     }
     try {
-      setError("");
+      setError("");owner=errorOwner.capture();
       const qs = `from=${reportFilters.from}&to=${reportFilters.to}&groupBy=${reportFilters.groupBy}`;
       const [financial, income, methods, balances] = await Promise.all([
         apiRequest(`/admin/reports/financial?${qs}`),
@@ -545,14 +550,15 @@ function Application({invalidateSession}) {
         balances: balances.balances || [],outstandingTotal:balances.totalOutstanding,balanceCount:balances.totalEligibleCount,balancePagination:balances.pagination,
       });
     } catch (e) {
-      setError(e.message);
+      errorOwner.setIfCurrent(owner,e.message);
     }
   }
 
   async function loadOutstandingPage(offset){
+    const owner=errorOwner.capture();
     if(balancePageBusy)return;setBalancePageBusy(true);
     try {const page=await apiRequest(`/admin/reports/outstanding-balances?offset=${offset}&limit=100`);setFinancialReport(previous=>previous?{...previous,balances:page.balances,outstandingTotal:page.totalOutstanding,balanceCount:page.totalEligibleCount,balancePagination:page.pagination}:previous);}
-    catch(error){if(error.name!=='AbortError')setError(error.message);}finally{setBalancePageBusy(false);}
+    catch(error){if(error.name!=='AbortError')errorOwner.setIfCurrent(owner,error.message);}finally{setBalancePageBusy(false);}
   }
 
   async function voidPayment(id) {
@@ -566,10 +572,11 @@ function Application({invalidateSession}) {
   }
 
   async function loadAdminSummary() {
+    const owner=errorOwner.capture();
     try {
       const s = await apiRequest("/admin/summary");
       setAdminSummary(s);
-    } catch (e) { setError(e.message); }
+    } catch (e) { errorOwner.setIfCurrent(owner,e.message); }
   }
 
   useEffect(() => {
@@ -658,13 +665,14 @@ function Application({invalidateSession}) {
     } catch(e) { setError(e.message); }
   }
   async function loadActivity(offset=0,download=false) {
+    const owner=errorOwner.capture();
     const query=new URLSearchParams(Object.entries(auditFilters).filter(([,value])=>value.trim()));
     try {
       if(download) { saveJournalFile(await apiRequest("/admin/audit-logs/export?"+query)); return; }
       query.set("offset",String(offset));
       const data=await apiRequest("/admin/audit-logs?"+query);
       setAuditLogsList(data.logs);setAuditHasMore(data.hasMore);setAuditOffset(offset);
-    } catch(e) {setError(e.message);}
+    } catch(e) {errorOwner.setIfCurrent(owner,e.message);}
   }
   function clearSession() {
     if(!sessionRequests.current.active)return;
@@ -1120,7 +1128,7 @@ function Application({invalidateSession}) {
                          <td>{p.reference || "-"}</td>
                          <td>{formatDateTime(p.paidAt)}</td>
                          <td>
-                           {p.status === "pending" && <button type="button" className="btn btn-xs btn-secondary" onClick={async () => { try { await openAcknowledgment(p.id); } catch (e) { setError(e.message); } }}>Acknowledgment</button>}
+                           {p.status === "pending" && <button type="button" className="btn btn-xs btn-secondary" onClick={async () => { const owner=errorOwner.capture();try { await openAcknowledgment(p.id); } catch (e) { errorOwner.setIfCurrent(owner,e.message); } }}>Acknowledgment</button>}
                            {p.status === "verified" && (
                              <button type="button" className="btn btn-xs btn-secondary" onClick={() => { setReceiptLookup(String(p.id)); lookupReceipt(String(p.id)); }}>Receipt</button>
                            )}

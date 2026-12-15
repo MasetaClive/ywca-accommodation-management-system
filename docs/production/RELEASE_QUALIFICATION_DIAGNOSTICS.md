@@ -40,3 +40,26 @@ The original operational installation, DB, credentials, Scheduled Tasks and fire
 ## Workflow contract compatibility
 
 The first hosted repair run passed all 49 mandatory browser cases but exposed an existing workflow test that treated the first artifact upload as a release payload upload. That assumption is no longer valid with the approved always-on sanitized diagnostic upload. The corrected test separately enforces diagnostic allowlists/order and successful package-only release upload order, while preserving all actor, immutable-source and authorization assertions. This is a test contract correction, not a bypass or attribution of the original release incident.
+
+
+## PR #7 customer-detail review follow-up (15 December 2026)
+
+Review baseline: `7cd58dddc7b39be723c0caa9921bdff1f1fcc8dc`. The original release failure remains INCONCLUSIVE.
+
+The customer-detail read kept its selection sequence guard but bypassed shared error ownership. A different workflow can write a newer booking-validation error without changing the customer sequence. The late failed detail read therefore remained selection-current but error-stale.
+
+The exact-head real-handler replay has 21 assertions: 12 pass and 9 fail before the correction; all 21 pass afterward. Each stale-read failure has an uncontended current-read counterpart. Customer stale success/failure, AbortError, obsolete refresh, loading and selection tests also pass. Three real-browser cases hold a detail GET and cover newer booking validation, an uncontended current failure, and HTTP 401 session invalidation. No invalid booking row may be created.
+
+Nine independently reproduced paths now capture error generation before awaiting and write failures with `setIfCurrent`: loadClientDetail, loadConfirmation, lookupReceipt, printReceipt (preview preparation only), loadFinancialReport, loadOutstandingPage, loadAdminSummary, loadActivity and the acknowledgment preview callback. Reads that intentionally clear the error recapture immediately after that clear. No customer data sequencing, receipt authorization or API/session handling is changed.
+
+All remaining asynchronous shared-error writes were inspected:
+
+- readDashboard, loadClients, loadAdminData: already generation-aware; preserved.
+- handleCreateClient, handleSaveClientNotes, handleDeleteClient, registerCompany, createBooking: current user mutation/validation results; preserved. handleUpdateClient uses its modal's local errors.
+- markCheckedIn, markCheckedOut, markRoomCleaned, addPayment, verifyPayment, approveException, savePolicy, voidPayment: current mutation outcomes; preserved. In particular addPayment's saved-pending acknowledgment failure must retain its do-not-record-again warning.
+- deleteUser, disableUser, enableUser, deleteRoomType, deleteRoom, submitSettings, runBackup: explicit administration mutation outcomes; preserved. Staff, password and room modal handlers use local error state.
+- handleLogin, handleLogout, changeOwnPassword: current authentication lifecycle outcomes; preserved. apiRequest still invalidates unauthorized sessions before any UI error handling.
+- printCurrentReceipt: current print authorization/revalidation failure, with print overlay cleanup; preserved rather than hiding a safety warning. Receipt and acknowledgment preview reads alone use ownership guards; actual printing is unchanged.
+- Synchronous validation/clears, availability's separate signature/sequence error state, background refresh and operation-saved dashboard warnings are unchanged.
+
+The browser catalog gains three reviewed CUSTOMER identities (53 total); mandatory final-repair discovery is 22, total mandatory browser cases 52 plus the pre-existing physical-scanner acceptance skip. Frontend discovery is 84. No test is disabled; no timeout/retry change. Public artifact allowlists and release authorization are unchanged and remain tested.

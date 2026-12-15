@@ -401,6 +401,30 @@
         "line": 57
       },
       "titleSha256": "c8763748023d3ac00d3b039688c64cda9ada27ec06243018d23ca825d6dfcf73"
+    },
+    {
+      "id": "YWCA-CUSTOMER-001",
+      "source": {
+        "file": "final-functional-repairs/qualification.spec.mjs",
+        "line": 71
+      },
+      "titleSha256": "96e9d659f042b2da999892e947a1e4e4f1fb669b24ec0be7fa79bda1aee8ef3c"
+    },
+    {
+      "id": "YWCA-CUSTOMER-002",
+      "source": {
+        "file": "final-functional-repairs/qualification.spec.mjs",
+        "line": 71
+      },
+      "titleSha256": "92c75bc38591c7545264fd281cc26a8f1ee40a8ac723f4b6358c78fa0d1d6671"
+    },
+    {
+      "id": "YWCA-CUSTOMER-003",
+      "source": {
+        "file": "final-functional-repairs/qualification.spec.mjs",
+        "line": 71
+      },
+      "titleSha256": "fc9e9ad9c11ddb76e2c6ee9854513b24b33270dc0176d81f73dc970ea6575c78"
     }
   ]
 }
