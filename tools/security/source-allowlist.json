@@ -75,7 +75,7 @@
     {
       "path": "docs/production/ASYNC_STATE_INVENTORY.md",
       "size": 29378,
-      "sha256": "0a82f81e0400bf739d2fecb93626aa905edb44455681540b19dcbb0e323ca769"
+      "sha256": "7987a73e5b7fffc4cde95227a247799c1f0a4d083551b8bf7c79113beb47e336"
     },
     {
       "path": "docs/production/RELEASE_QUALIFICATION_DIAGNOSTICS.md",
@@ -649,8 +649,8 @@
     },
     {
       "path": "frontend/src/App.jsx",
-      "size": 180365,
-      "sha256": "e3c988b8ab2f00e2d1ea986c4283e035171e467c9424d4f6a8ea43fbe581df6f"
+      "size": 180675,
+      "sha256": "a513ce6aa5305e3c39600dc950be66e62152e4fd9b6de5ab0f0d5dbe21d5e200"
     },
     {
       "path": "frontend/src/assets/hero.png",
@@ -784,8 +784,8 @@
     },
     {
       "path": "frontend/tests/async-consistency.test.mjs",
-      "size": 22555,
-      "sha256": "bb8ac8eaad17ad9318199cb3f5008dd8ca155fd322be34793a3dd96ad805cf75"
+      "size": 23938,
+      "sha256": "e6d8912cc37256a60f4d1577acb2eb9a16c75b89ef0efc693c94015d82a4bc5a"
     },
     {
       "path": "frontend/tests/bounded-refresh.test.mjs",
@@ -955,7 +955,7 @@
     {
       "path": "tools/ci/policy.mjs",
       "size": 2298,
-      "sha256": "bb54df32e7f9c210c55fac89915bff42505f9760a5a40c50b7e5b48f2e80db55"
+      "sha256": "f3ab592bb0ba313c9804e8cbd857ad73424a5bb6707a98fab2f855ca61bd083d"
     },
     {
       "path": "tools/ci/policy.test.mjs",

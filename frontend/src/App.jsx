@@ -375,8 +375,9 @@ function Application({invalidateSession}) {
         method: "POST",
         body: JSON.stringify({ ...newClientForm, ...(customerTypesEnabled?{customer_type:"individual"}:{}), reuseExisting: true })
       }); if(!operation.active())return;
-      operation.saved(created.reused ? "Existing customer selected; no duplicate profile created." : "Customer registered and selected for booking.");
-      if(operation.current()){
+      const selected=operation.current();
+      operation.saved(selected?(created.reused?"Existing customer selected; no duplicate profile created.":"Customer registered and selected for booking."):(created.reused?"Existing customer matched. Current selection and draft were preserved.":"Customer registered. Current selection and draft were preserved."));
+      if(selected){
       setBookingForm((p) => ({ ...p, clientId: created.clientId || "", guestName: created.name || `${newClientForm.first_name} ${newClientForm.surname}`.trim() }));
       setBookingMode("existing");
       setNewClientForm({ physical_address: "", first_name: "", surname: "", national_id: "", contact_number: "", nok_name: "", nok_contact: "", email: "", notes: "" });
@@ -450,8 +451,8 @@ function Application({invalidateSession}) {
     const operation=mutationTicket('registerCompany',['companyForm', 'companyId', 'customerType']);
     try {
       const result=await apiRequest('/clients',{method:'POST',body:JSON.stringify({...companyForm,customer_type:'company',reuseExisting:true})}); if(!operation.active())return;
-      if(operation.current()){setCompanyId(String(result.clientId));setCustomerType('company');}await loadClients(undefined,{operationSaved:true,errorGeneration:operation.owner});
-      operation.saved('Paying company selected. Select or register the individual guest below.');
+      const selected=operation.current();if(selected){setCompanyId(String(result.clientId));setCustomerType('company');}await loadClients(undefined,{operationSaved:true,errorGeneration:operation.owner});
+      operation.saved(selected?'Paying company selected. Select or register the individual guest below.':'Company registration saved. Current payer and guest selections were preserved.');
     } catch(e) {operation.fail(e);} finally {setRegisteringCustomer(false);}
   }
   function triggerBookingForClient(client) {
