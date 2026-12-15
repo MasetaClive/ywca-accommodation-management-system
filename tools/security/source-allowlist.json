@@ -74,8 +74,8 @@
     },
     {
       "path": "docs/production/RELEASE_QUALIFICATION_DIAGNOSTICS.md",
-      "size": 8996,
-      "sha256": "72059a815c1f940355072853d36bc60e0016a79af8972cc17a5ade73bf1b6552"
+      "size": 9674,
+      "sha256": "e52ad918ae3d1161884914cd8904b6aae285a44ba897a909625286917b582f63"
     },
     {
       "path": "final-functional-repairs/playwright.config.mjs",
@@ -899,8 +899,8 @@
     },
     {
       "path": "tools/ci/diagnostics.mjs",
-      "size": 8614,
-      "sha256": "0d9ca9d155e122abdd1e26d0e30c1ce8208a5abc31e88121a01ddb9528f38373"
+      "size": 8856,
+      "sha256": "9f6582a26280f40dac59f7a07511a6fe1f837a6ed97148b006bf13bd1f833d31"
     },
     {
       "path": "tools/ci/edge-version.mjs",
@@ -909,8 +909,8 @@
     },
     {
       "path": "tools/ci/evidence.test.mjs",
-      "size": 7536,
-      "sha256": "adc197d9e2a1ce4b23277f8c80e637fe4b724dbc2b26e78e86826e4b90736a83"
+      "size": 8285,
+      "sha256": "34595cc394a84aa77df8446da77b3f11a567c5270b3f18979f9d0d9ddc228e2e"
     },
     {
       "path": "tools/ci/Parse-Scripts.ps1",

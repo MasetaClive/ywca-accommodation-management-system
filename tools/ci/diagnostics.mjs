@@ -1,3 +1,4 @@
+import {stripVTControlCharacters} from 'node:util';
 // Public CI diagnostics deliberately use a closed vocabulary, never raw log snippets.
 import {createHash}from 'node:crypto';
 const codes=new Set(['ERR_ASSERTION','ERR_MODULE_NOT_FOUND','MODULE_NOT_FOUND','ERR_TEST_FAILURE','ERR_TEST_TIMEOUT','ERR_HTTP_HEADERS_SENT','SQLITE_BUSY','SQLITE_LOCKED','SQLITE_CONSTRAINT','EADDRINUSE','EACCES','EPERM','ENOENT','ECONNREFUSED','ECONNRESET','ETIMEDOUT','ENOBUFS','ENOSPC','ERR_INVALID_ARG_TYPE','ERR_INVALID_ARG_VALUE','ERR_UNKNOWN_FILE_EXTENSION']);
@@ -17,6 +18,8 @@ export function playwrightCategory(error,status){
  const text=name+' '+message,expectation=/expect\s*\(|AssertionError/i.test(text),timeout=/TimeoutError|timed out|timeout\s*(?::|of|\d)|timeout.*exceeded/i.test(text)||code==='ERR_TEST_TIMEOUT'||code==='ETIMEDOUT';
  if(['EADDRINUSE','EACCES','EPERM','ENOENT','ENOSPC'].includes(code)||/browserType\.launch|executable.*(?:missing|not found)|permission denied/i.test(message))return 'browser infrastructure';
  if(['ECONNREFUSED','ECONNRESET'].includes(code)||/ECONN(?:REFUSED|RESET)/.test(message))return 'network';
+ const primary=stripVTControlCharacters(message).split(/\r?\n/,1)[0].trim();
+ if(timeout&&/^(?:[A-Za-z]*Error:\s*)?(?:locator|page|keyboard)\.\w+:/.test(primary))return 'action timeout';
  if(expectation&&timeout)return 'expectation timeout';
  if(timeout&&/(?:locator\.|page\.|keyboard\.)/.test(message))return 'action timeout';
  if(timeout||status==='timedOut')return 'test timeout';
