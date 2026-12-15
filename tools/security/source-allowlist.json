@@ -74,8 +74,8 @@
     },
     {
       "path": "docs/production/RELEASE_QUALIFICATION_DIAGNOSTICS.md",
-      "size": 5133,
-      "sha256": "be2830b790046bc0b752dc4f8db945ef359dd98caf9e937433422237579bb7f1"
+      "size": 5765,
+      "sha256": "a8b9306f75fd6ef950d656197b173124ee640c401955e4f891fed4dd669a8845"
     },
     {
       "path": "final-functional-repairs/playwright.config.mjs",
@@ -944,8 +944,8 @@
     },
     {
       "path": "tools/ci/release-authorization.test.mjs",
-      "size": 4012,
-      "sha256": "4023a6044d27ca2636c988a995af6312d934608d6f150c6075b8cb484e0cbb54"
+      "size": 4729,
+      "sha256": "dad3fd1dc07067ee1f8a9d8e62dca94f0e99d507a3555e2d756558f8781d1bb6"
     },
     {
       "path": "tools/ci/run.mjs",

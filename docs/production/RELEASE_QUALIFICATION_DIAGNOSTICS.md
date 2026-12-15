@@ -36,3 +36,7 @@ Privacy/classification, catalog/source validation, browser closure/version captu
 ## Review and authorization
 
 The original operational installation, DB, credentials, Scheduled Tasks and firewall are outside this work. No source is deployed. Merge and official Version 1.0.1 release still require separate approval. Full hosted results and remaining failures are reported against the exact PR commit, without attributing these corrections to the inconclusive original incident.
+
+## Workflow contract compatibility
+
+The first hosted repair run passed all 49 mandatory browser cases but exposed an existing workflow test that treated the first artifact upload as a release payload upload. That assumption is no longer valid with the approved always-on sanitized diagnostic upload. The corrected test separately enforces diagnostic allowlists/order and successful package-only release upload order, while preserving all actor, immutable-source and authorization assertions. This is a test contract correction, not a bypass or attribution of the original release incident.
