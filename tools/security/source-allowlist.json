@@ -74,8 +74,8 @@
     },
     {
       "path": "docs/production/RELEASE_QUALIFICATION_DIAGNOSTICS.md",
-      "size": 9674,
-      "sha256": "e52ad918ae3d1161884914cd8904b6aae285a44ba897a909625286917b582f63"
+      "size": 10236,
+      "sha256": "649dc540f0989dc9ee6a73a0b1f174f78d502f9578fc19e17de8da4411f23874"
     },
     {
       "path": "final-functional-repairs/playwright.config.mjs",
@@ -84,8 +84,8 @@
     },
     {
       "path": "final-functional-repairs/qualification.spec.mjs",
-      "size": 7963,
-      "sha256": "99f646e501ae60c31ad15f4a730590e81361b354ff85e9e69396ca8d81e42ad5"
+      "size": 7958,
+      "sha256": "b71c3426b651d08b773ccbd5956f372273bbc9c934ece039baebf3aa8e138664"
     },
     {
       "path": "final-functional-repairs/repairs.spec.mjs",

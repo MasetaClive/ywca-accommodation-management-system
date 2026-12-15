@@ -60,7 +60,7 @@ test('Q01 error ownership: older administration failure cannot replace newer boo
  await page.route('**/api/admin/room-types',async route=>{if(once&&route.request().method()==='GET'){once=false;entered();await gate;await route.fulfill({status:500,contentType:'application/json',body:JSON.stringify({message:'Synthetic older administration read failed.'})});}else await route.continue();});
 
  await page.getByRole('navigation').getByRole('button',{name:'Rooms',exact:true}).click();await seen;
- await page.getByRole('navigation').getByRole('button',{name:'Reception â€” Daily Reception',exact:true}).click();
+ await page.getByRole('navigation').getByRole('button',{name:'Reception — Daily Reception',exact:true}).click();
  const before=countBookings();await chooseRoom(page,20);await invalidBooking(page);const older=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/admin/room-types');release();
  await(await older).finished();await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
  await expect(page.locator('.alert-error')).toContainText('No customer selected or registered.');expect(countBookings()).toBe(before);
