@@ -332,15 +332,15 @@ function Application({invalidateSession}) {
     catch(error){if(request.current()&&!background&&error.name!=='AbortError'){const message=(operationSaved?'The operation was saved, but customers could not refresh. ':'')+error.message;if(operationSaved)savedWarning(message,owner);else errorOwner.setIfCurrent(owner,message);}return false;}
   }
 
-  async function loadClientDetail(id,refresh=false) {
-    const owner=errorOwner.capture();
+  async function loadClientDetail(id,refresh=false,{errorGeneration=errorOwner.capture(),operationSaved=false}={}) {
+    const owner=errorGeneration;
     if(refresh&&clientSelection.current!==id)return;
     if(!refresh){clientSelection.current=id;setSelectedClient(id);setShowEditClientModal(false);}
     const sequence=++clientRequest.current,request=readTicket('client-detail',refresh?['clientDetail.client.notes']:[]);const done=asyncState.loading(request,setLoading);
     try {const data=await apiRequest(`/clients/${id}`);
       if(!request.current()||sequence!==clientRequest.current||clientSelection.current!==id)return;
       setClientDetail(data);
-    } catch(err){if(request.current()&&sequence===clientRequest.current&&err.name!=='AbortError')errorOwner.setIfCurrent(owner,err.message);}
+    } catch(err){if(request.current()&&sequence===clientRequest.current&&err.name!=='AbortError'){if(operationSaved)savedWarning('Customer changes were saved, but details could not refresh. '+err.message,owner);else errorOwner.setIfCurrent(owner,err.message);}}
     finally {done();}
   }
   function openClientEditor(){
@@ -405,7 +405,7 @@ function Application({invalidateSession}) {
       }); if(!operation.active())return;
       operation.saved("Client details updated successfully.");
       if(operation.current())setShowEditClientModal(false);
-      await loadClientDetail(id,true);
+      await loadClientDetail(id,true,{operationSaved:true,errorGeneration:operation.owner});
       await loadClients(undefined,{operationSaved:true,errorGeneration:operation.owner});
       await loadDashboard(undefined,{operationSaved:true,errorGeneration:operation.owner});
     } catch (err) {
@@ -425,7 +425,7 @@ function Application({invalidateSession}) {
         })
       }); if(!operation.active())return;
       operation.saved(operation.current()?"Client notes saved.":"Submitted notes saved. The current draft or selection was preserved.");
-      if(operation.current())await loadClientDetail(clientDetail.client.id,true);
+      if(operation.current())await loadClientDetail(clientDetail.client.id,true,{operationSaved:true,errorGeneration:operation.owner});
     } catch (err) {
       operation.fail(err);
     }finally{notesWrites.current.delete(target);if(operation.active())setNotesRevision(value=>value+1);}
@@ -804,12 +804,14 @@ function Application({invalidateSession}) {
       }); if(!operation.active())return;
       if(operation.active()&&operation.current()){finishPaymentAttempt(user.id,signature,attempt);if(paymentAttempt.current===attempt)paymentAttempt.current=null;}
       const updateDraft=operation.current(),receiptSequence=receiptRequests.current.sequence;
+      const expectedPaymentForm={...paymentForm,amount:"",reference:""};
+      const followup=updateDraft?readTicket('payment-followup',['activeTab','adminSubTab','formModalKey'],()=>JSON.stringify(viewContext.current.paymentForm)===JSON.stringify(expectedPaymentForm)):null;
       if(updateDraft){setReceiptView(null);setPaymentForm(p => ({ ...p, amount: "", reference: "" }));}
       operation.saved(`Payment #${res.paymentId} recorded as pending — manager verification required before check-in.`);
       await loadDashboard(undefined,{operationSaved:true,errorGeneration:operation.owner});
-      if(updateDraft&&Number(viewContext.current.paymentForm?.bookingId)===bookingId)await loadConfirmation(bookingId);
+      if(followup?.current())await loadConfirmation(bookingId);
       try {
-        if(updateDraft&&receiptRequests.current.sequence===receiptSequence&&operation.active())await openAcknowledgment(res.paymentId);
+        if(followup?.current()&&receiptRequests.current.sequence===receiptSequence)await openAcknowledgment(res.paymentId);
       } catch (error) {
         if(operation.active()&&error.name!=='AbortError')savedWarning(`Payment #${res.paymentId} was saved as pending. Do not record it again. Its acknowledgment could not be loaded: ${error.message}`,operation.owner);
       }
@@ -1486,13 +1488,14 @@ function Application({invalidateSession}) {
               {confirmCard && <div className="booking-summary"><strong>Booking {confirmCard.bookingNumber} — {confirmCard.status}</strong><p>{confirmCard.clientName} · Room {confirmCard.roomNumber}</p><p>{formatDateTime(confirmCard.start)} to {formatDateTime(confirmCard.checkoutDate)}</p><p>Total: {currencySymbol}{Number(confirmCard.total).toFixed(2)} · Required verified payment: {currencySymbol}{Number(confirmCard.required).toFixed(2)} · Verified: {currencySymbol}{Number(confirmCard.paid).toFixed(2)} · Balance: {currencySymbol}{Number(confirmCard.balance).toFixed(2)}</p></div>}
               {dashboard.bookingManagementReady && <BookingManagement bookings={bookings} rooms={rooms} apiRequest={apiRequest}
                 money={value => currencySymbol + Number(value).toFixed(2)} dateLabel={formatDateTime} localDateTime={localDateTime}
-                onChanged={async (id,mode,message) => {
+                captureErrorGeneration={errorOwner.capture}
+                onChanged={async (id,mode,message,errorGeneration) => {
                   if(!sessionRequests.current.active)return;
                   if(message)savedInfo(message);
                   if(Number(confirmationTarget.current)===id){confirmationTarget.current=null;asyncState.invalidate('confirmation');}setConfirmCard(current=>Number(current?.id)===id?null:current);
                   setAvailabilityRevision(value => value + 1);
                   setPaymentForm(form => Number(form.bookingId) === id ? {...form,bookingId:"",amount:""} : form);
-                  await loadDashboard(undefined,{operationSaved:true});
+                  await loadDashboard(undefined,{operationSaved:true,errorGeneration});
                 }} />}
             </section>
             <section className="operations-card" aria-labelledby="payment-heading">

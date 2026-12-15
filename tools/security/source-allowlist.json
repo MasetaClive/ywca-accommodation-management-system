@@ -74,8 +74,8 @@
     },
     {
       "path": "docs/production/ASYNC_STATE_INVENTORY.md",
-      "size": 29916,
-      "sha256": "707a845ccc784f79e28de4671dbfb455b8a47f308bf8f04eb6fffcbc8e479676"
+      "size": 30183,
+      "sha256": "17335b11152bdbfd05063cec58e15a41c32331eb2d3be6ab036ce9e792edf4eb"
     },
     {
       "path": "docs/production/RELEASE_QUALIFICATION_DIAGNOSTICS.md",
@@ -649,8 +649,8 @@
     },
     {
       "path": "frontend/src/App.jsx",
-      "size": 181174,
-      "sha256": "992baaf6cae576cca050461ed327eb323f83b25faa502f0f48e5ce24f09b2fd4"
+      "size": 181763,
+      "sha256": "7b95f3944ab5725e5369d731ad87c0ea593cdb5fd94029abe1eab05afe33a84c"
     },
     {
       "path": "frontend/src/assets/hero.png",
@@ -674,8 +674,8 @@
     },
     {
       "path": "frontend/src/BookingManagement.jsx",
-      "size": 7178,
-      "sha256": "93b8f16a22dba32c9a053b8639c903d05f58d4d59ac5c7df060b3830590af3aa"
+      "size": 7284,
+      "sha256": "9aba0065c883c8216731bb75787f019fbbe48f660c6d56c5b8716d36d882004c"
     },
     {
       "path": "frontend/src/checkInAvailability.js",
@@ -784,8 +784,8 @@
     },
     {
       "path": "frontend/tests/async-consistency.test.mjs",
-      "size": 27043,
-      "sha256": "69be159b1abf0442678ee30d55bede8edf2c9892fed125ac91d203199954e8a3"
+      "size": 28554,
+      "sha256": "89682fbc0ad2957a86bd1644ff6eac13c96fdfa07e845c2d08c53a5a4f74ace8"
     },
     {
       "path": "frontend/tests/bounded-refresh.test.mjs",
@@ -799,8 +799,8 @@
     },
     {
       "path": "frontend/tests/component-async.test.mjs",
-      "size": 4666,
-      "sha256": "376065af6ff7392dfb40d13e70f7e74dd65ecbdf86acaebc8cc75b6d1b2c0dfc"
+      "size": 5441,
+      "sha256": "f12533ef6fa21ffd5d885aa3be98688fc45151762e714d968d405d399c12aec7"
     },
     {
       "path": "frontend/tests/customer-booking.test.mjs",
@@ -955,7 +955,7 @@
     {
       "path": "tools/ci/policy.mjs",
       "size": 2298,
-      "sha256": "81e850815af7ad77ac05df8b3dbac10c780171d1ec0357dedfb1c9043076f234"
+      "sha256": "62e4c7ce8536c57abcad881a4c7393cc27b6d9255fe00d60f3d02c21a0cf98b5"
     },
     {
       "path": "tools/ci/policy.test.mjs",

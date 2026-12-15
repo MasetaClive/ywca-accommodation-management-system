@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-export default function BookingManagement({bookings, rooms, apiRequest, onChanged, money, dateLabel, localDateTime}) {
+export default function BookingManagement({bookings, rooms, apiRequest, onChanged, captureErrorGeneration=()=>undefined, money, dateLabel, localDateTime}) {
   const [id,setId] = useState('');
   const [panel,setPanel] = useState(null);
   const [draft,setDraft] = useState(null);
@@ -68,12 +68,13 @@ export default function BookingManagement({bookings, rooms, apiRequest, onChange
       ? 'Cancel ' + (booking.bookingNumber || '#' + booking.id) + '? The booking history will be kept. No refund or payment change will be made.'
       : 'Save the amended booking total of ' + money(quote.total) + '?';
     if (!window.confirm(warning)) return;
+    const errorGeneration=captureErrorGeneration();
     return action(async () => {
       const body = cancel ? {revision:booking.revision,reason:reason.trim()} : {...requestBody(),quotedTotal:quote.total};
       const result = await apiRequest('/bookings/' + id + '/' + mode,{method:'POST',body:JSON.stringify(body)});
       setPanel(null);
       setQuote(null);
-      await onChanged(booking.id, mode, result.message);
+      await onChanged(booking.id, mode, result.message,errorGeneration);
     });
   }
 
