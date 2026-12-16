@@ -1,3 +1,5 @@
+import {createAsyncState,paymentAttemptFor,finishPaymentAttempt} from './asyncState.js';
+import {createErrorOwnership} from './errorOwnership.js';
 import {useBoundedRefresh} from './useBoundedRefresh.js';
 import {flushSync} from 'react-dom';
 import {createRequestScope,stopRequestScope,staleRequest,fieldsFromError} from './requestScope.js';
@@ -43,11 +45,13 @@ function Application({invalidateSession}) {
   const sessionRequests=useRef(createRequestScope());
   sessionRequests.current.token=token;
   useEffect(()=>{const scope=sessionRequests.current;scope.active=true;return()=>stopRequestScope(scope);},[]);
-  const clientRequest=useRef(0), clientSelection=useRef(null), editTarget=useRef(null);
+  const clientRequest=useRef(0), clientSelection=useRef(null), editTarget=useRef(null),confirmationTarget=useRef(null);
   const [formProblem,setFormProblem]=useState({message:'',fields:{}});
   const [modalBusy,setModalBusy]=useState(false);const modalSubmitting=useRef(false);
   const receiptRequests=useRef({sequence:0}),receiptOverlay=useRef(null),receiptChannel=useRef(null),printSubmitting=useRef(false);
   const [printingReceipt,setPrintingReceipt]=useState(false),[balancePageBusy,setBalancePageBusy]=useState(false);
+  const asyncOwnership=useRef(null);if(!asyncOwnership.current)asyncOwnership.current=createAsyncState(()=>sessionRequests.current);
+  const asyncState=asyncOwnership.current;const viewContext=useRef(null);
   const [activeTab, setActiveTab] = useState("dashboard");
   const [adminSubTab, setAdminSubTab] = useState("users");
 
@@ -103,6 +107,7 @@ function Application({invalidateSession}) {
   const [customerType,setCustomerType]=useState('individual');
   const [companyId,setCompanyId]=useState('');
   const [companyForm,setCompanyForm]=useState({company_name:'',contact_number:'',vat_number:'',tin_number:'',physical_address:''});
+  const notesWrites=useRef(new Set());const [,setNotesRevision]=useState(0);
   const [selectedClient, setSelectedClient] = useState(null);
   const [clientDetail, setClientDetail] = useState(null);
   const [searchClient, setSearchClient] = useState("");
@@ -132,6 +137,7 @@ function Application({invalidateSession}) {
   const [confirmCard, setConfirmCard] = useState(null);
   const [receiptView, setReceiptView] = useState(null);
   const [receiptLookup, setReceiptLookup] = useState("");
+  const receiptLookupOwner=useRef(receiptLookup);
   const [receiptPrintView, setReceiptPrintView] = useState(null);
   const [adminSummary, setAdminSummary] = useState(null);
   const [financialReport, setFinancialReport] = useState(null);
@@ -159,7 +165,11 @@ function Application({invalidateSession}) {
 
   const [systemSettingsForm, setSystemSettingsForm] = useState({ system_name: "", currency: "", tax_rate: "" });
 
-  const [error, setError] = useState("");
+  const settingsBaseline=useRef(JSON.stringify(systemSettingsForm)),policyBaseline=useRef(JSON.stringify(policyForm));
+  const [error, setErrorState] = useState("");
+  const errorOwnership=useRef(null);
+  if(!errorOwnership.current)errorOwnership.current=createErrorOwnership(setErrorState);
+  const errorOwner=errorOwnership.current,setError=errorOwner.set;
   const [info, setInfo] = useState("");
   const [loading, setLoading] = useState(false);
   const [now, setNow] = useState(new Date());
@@ -179,6 +189,34 @@ function Application({invalidateSession}) {
     return()=>{channel?.close();receiptChannel.current=null;};
   },[]);
   useEffect(()=>{if(!receiptPrintView)return;const key=e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='p'){e.preventDefault();printCurrentReceipt();}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[receiptPrintView]);
+
+  viewContext.current={activeTab,adminSubTab,reportFilters,auditFilters,paymentForm,bookingForm,availQuery,newClientForm,companyForm,companyId,customerType,editClientForm,userForm,userFormMode,userFormOpen,passwordResetState,roomTypeForm,roomTypeFormMode,roomTypeFormOpen,roomForm,roomFormMode,roomFormOpen,systemSettingsForm,policyForm,exceptionForm,selectedClient,clientDetail,dashboard,showEditClientModal,receiptPrintView,formModalKey};
+  function readTicket(key,keys=[],matches=()=>true){const request=asyncState.begin(key,()=>keys.map(key=>key.split('.').reduce((value,part)=>value?.[part],viewContext.current)));return {...request,current:()=>request.current()&&matches()};}
+  function savedInfo(message){if(sessionRequests.current.active)setInfo(previous=>previous&&previous!==message?previous+' '+message:message);}
+  function savedWarning(message,owner){if(!errorOwner.setIfCurrent(owner,message))savedInfo(message);}
+  function mutationTicket(key,keys=[]){
+    const request=readTicket('mutation:'+key,['activeTab','adminSubTab','formModalKey',...keys]);let receiptSequence=receiptRequests.current.sequence,owner=errorOwner.capture();
+    return {...request,get owner(){return owner;},receiptCurrent(){return request.active()&&receiptRequests.current.sequence===receiptSequence;},receiptInvalidated(before,after){if(request.active()&&receiptSequence===before)receiptSequence=after;},claim(){owner=errorOwner.capture();},fail(error){if(request.active()&&error.name!=='AbortError'){if(!request.current()||!errorOwner.setIfCurrent(owner,error.message))savedInfo('An earlier operation failed: '+error.message);}},saved(message){if(request.active())savedInfo(message);}};
+  }
+  function invalidateBusinessReads(path,body,known={}){
+    let payload={};try{payload=typeof body==='string'?JSON.parse(body):{};}catch{}
+    const current=viewContext.current,bookingPath=path.match(/^\/bookings\/(\d+)/),paymentPath=path.match(/^\/payments\/(\d+)/),clientPath=path.match(/^\/clients\/(\d+)/);
+    const payment=paymentPath?current.dashboard?.payments?.find(row=>row.id===Number(paymentPath[1])):null;
+    const bookingId=Number(known.bookingId||bookingPath?.[1]||payload.bookingId||payment?.bookingId)||null;
+    const booking=current.dashboard?.bookings?.find(row=>row.id===bookingId);
+    const clientIds=known.clientIds||[clientPath?.[1],payload.clientId,payload.companyId,booking?.clientId,booking?.companyId].map(Number).filter(id=>Number.isSafeInteger(id)&&id>0);
+    if(/^\/bookings|^\/payments/.test(path))asyncState.invalidate('dashboard','financial','balances','summary','clients');
+    if(/^\/rooms/.test(path))asyncState.invalidate('dashboard','summary');
+    if(/^\/clients/.test(path))asyncState.invalidate('clients','dashboard');
+    if(bookingId&&Number(confirmationTarget.current)===bookingId)asyncState.invalidate('confirmation');
+    if(clientIds.includes(Number(clientSelection.current)))asyncState.invalidate('client-detail');
+    if(/^\/admin\/users/.test(path))asyncState.invalidate('users','audit','summary');
+    if(/^\/admin\/(rooms|room-types)/.test(path))asyncState.invalidate('room-types','dashboard');
+    if(path==='/admin/settings')asyncState.invalidate('settings','dashboard');
+    if(path==='/payment-policy')asyncState.invalidate('policy','dashboard');
+    if(path==='/backups/run')asyncState.invalidate('backups');
+    return {bookingId,clientIds};
+  }
 
   // Save token changes
   useEffect(() => {
@@ -228,24 +266,28 @@ function Application({invalidateSession}) {
 
   async function apiRequest(path, options = {}, authToken = token) {
     const scope=sessionRequests.current;
+    const {receiptInvalidated,...httpOptions}=options;
     if(!scope.active)throw staleRequest();
-    const controller=new AbortController();scope.controllers.add(controller);
+    const mutation=options.method&&!['GET','HEAD'].includes(options.method.toUpperCase())&&!path.endsWith('/amendment-quote');
+    const controller=new AbortController();if(!mutation)scope.controllers.add(controller);
+    const changes=mutation?invalidateBusinessReads(path,options.body):null;
     const abort=()=>controller.abort();options.signal?.addEventListener('abort',abort,{once:true});
     if(options.signal?.aborted)controller.abort();
     try {
       let response;
-      try {response=await fetch(`${API_BASE_URL}${path}`,{...options,cache:'no-store',signal:controller.signal,headers:{'Content-Type':'application/json',...(options.headers||{}),...(authToken?{Authorization:`Bearer ${authToken}`}:{})}});}
-      catch(error){if(error.name==='AbortError'||controller.signal.aborted||!scope.active)throw staleRequest();throw new Error('Cannot reach the backend. Check the connection and retry with the same payment details to avoid a duplicate.',{cause:error});}
+      try {response=await fetch(`${API_BASE_URL}${path}`,{...httpOptions,cache:'no-store',signal:controller.signal,headers:{'Content-Type':'application/json',...(options.headers||{}),...(authToken?{Authorization:`Bearer ${authToken}`}:{})}});}
+      catch(error){if(!mutation&&(error.name==='AbortError'||controller.signal.aborted||!scope.active))throw staleRequest();throw new Error('Cannot reach the backend. Check the connection and retry with the same payment details to avoid a duplicate.',{cause:error});}
       const body=await response.json().catch(()=>({}));
-      if(!scope.active||controller.signal.aborted)throw staleRequest();
+      if(!mutation&&(!scope.active||controller.signal.aborted))throw staleRequest();
       if(!response.ok){
         const fallback={400:'The request is invalid. Check the entered details.',401:'Your session is invalid or expired. Sign in again.',403:'You are not authorized to perform this action.',404:'The requested service is unavailable. The backend may need to be updated.',409:'The request conflicts with an existing transaction. Retry with the same details.',429:'Too many requests. Wait briefly before retrying.'}[response.status]||'The backend could not complete the request. Contact the administrator.';
         const message=typeof body.message==='string'&&body.message.trim()?body.message:fallback;
         const error=Object.assign(new Error(`${message} (HTTP ${response.status})`),{status:response.status,validationErrors:body.errors});
-        if(authToken&&(response.status===401||response.status===403&&(body.code==='ACCOUNT_INVALIDATED'||message==='Account is disabled or its role has changed.')))clearSession();
+        if(scope.active&&authToken&&(response.status===401||response.status===403&&(body.code==='ACCOUNT_INVALIDATED'||message==='Account is disabled or its role has changed.')))clearSession();
         throw error;
       }
-      if(options.method==='POST'&&/^\/payments\/\d+\/(void|verify)$/.test(path)){invalidateReceipts();receiptChannel.current?.postMessage({paymentChanged:true});}
+      if(scope.active&&options.method==='POST'&&/^\/payments\/\d+\/(void|verify)$/.test(path)){const before=receiptRequests.current.sequence;invalidateReceipts();receiptInvalidated?.(before,receiptRequests.current.sequence);receiptChannel.current?.postMessage({paymentChanged:true});}
+      if(mutation){invalidateBusinessReads(path,undefined,changes);if(!scope.active&&typeof window!=='undefined'&&typeof CustomEvent==='function')window.dispatchEvent(new CustomEvent('ywca-saved-after-session',{detail:{path,...changes}}));}
       return body;
     } finally {scope.controllers.delete(controller);options.signal?.removeEventListener('abort',abort);}
   }
@@ -256,61 +298,50 @@ function Application({invalidateSession}) {
     const pending=readDashboard(authToken,options);dashboardFlight.current=pending;
     try{return await pending;}finally{if(dashboardFlight.current===pending)dashboardFlight.current=null;}
   }
-  async function readDashboard(authToken = token, {operationSaved=false,background=false}={}) {
+  async function readDashboard(authToken = token, {operationSaved=false,background=false,errorGeneration=errorOwner.capture()}={}) {
     if (!authToken) return;
-    if(!background)setLoading(true);
+    const owner=errorGeneration,request=readTicket('dashboard'),policyRequest=readTicket('policy');
+    const settingsDraft=JSON.stringify(viewContext.current.systemSettingsForm),policyDraft=JSON.stringify(viewContext.current.policyForm),settingsClean=settingsDraft===settingsBaseline.current,policyClean=policyDraft===policyBaseline.current;
+    const done=background?()=>{}:asyncState.loading(request,setLoading);
     try {
-      const data = await apiRequest("/dashboard", background?{signal:AbortSignal.timeout(8000)}:{}, authToken);
-      setServerClock({ms:Date.parse(data.serverTime),receivedAt:performance.now()});
-      setDashboard(data);
-      // Initialize settings form values
-      if(!background)setSystemSettingsForm({
-        system_name: data.settings.system_name || "",
-        currency: data.settings.currency || "USD",
-        tax_rate: data.settings.tax_rate || "0.0",
-      });
-      if(await loadClients(authToken,{operationSaved,background})===false)throw new Error("Customer list could not refresh.");
-      try {
-        const p = await apiRequest("/payment-policy", background?{signal:AbortSignal.timeout(8000)}:{}, authToken);
-        setPolicy(p);
-        if(!background)setPolicyForm({
-          mode: p.policy.mode,
-          deposit_percent: p.policy.deposit_percent,
-          deposit_fixed: p.policy.deposit_fixed,
-          accepted_methods: (p.acceptedMethods || []).join(", "),
-        });
-      } catch { /* ignore until logged in */ }
-      if(!operationSaved&&!background)setError("");
-      return true;
-    } catch (requestError) {
-      if(!background&&requestError.name!=="AbortError")setError((operationSaved?"The operation was saved, but the dashboard could not refresh. Refresh data before continuing. ":"")+requestError.message);
-      return false;
-    } finally {
-      if(!background)setLoading(false);
-    }
+      const data=await apiRequest('/dashboard',background?{signal:AbortSignal.timeout(8000)}:{},authToken);
+      if(!request.current())return;
+      setServerClock({ms:Date.parse(data.serverTime),receivedAt:performance.now()});setDashboard(data);
+      if(!background&&settingsClean&&settingsDraft===JSON.stringify(viewContext.current.systemSettingsForm)){const form={system_name:data.settings.system_name||'',currency:data.settings.currency||'USD',tax_rate:data.settings.tax_rate||'0.0'};settingsBaseline.current=JSON.stringify(form);setSystemSettingsForm(form);}
+      if(await loadClients(authToken,{operationSaved,background,errorGeneration:owner})===false)throw Error('Customer list could not refresh.');
+      if(!request.current())return;
+      if(policyRequest.current())try {
+        const policyData=await apiRequest('/payment-policy',background?{signal:AbortSignal.timeout(8000)}:{},authToken);
+        if(request.current()&&policyRequest.current()){
+          setPolicy(policyData);
+          if(!background&&policyClean&&policyDraft===JSON.stringify(viewContext.current.policyForm)){const form={mode:policyData.policy.mode,deposit_percent:policyData.policy.deposit_percent,deposit_fixed:policyData.policy.deposit_fixed,accepted_methods:(policyData.acceptedMethods||[]).join(', ')};policyBaseline.current=JSON.stringify(form);setPolicyForm(form);}
+        }
+      }catch(error){if(error.status===401||error.name==='AbortError')return false;}
+      if(request.current()&&!operationSaved&&!background)errorOwner.setIfCurrent(owner,'');return true;
+    }catch(error){
+      if(request.current()&&!background&&error.name!=='AbortError'){
+        const message=(operationSaved?'The operation was saved, but the dashboard could not refresh. Refresh data before continuing. ':'')+error.message;
+        if(operationSaved)savedWarning(message,owner);else errorOwner.setIfCurrent(owner,message);
+      }return false;
+    }finally{done();}
   }
 
-  async function loadClients(authToken = token,{operationSaved=false,background=false}={}) {
-    try {
-      const data = await apiRequest("/clients", background?{signal:AbortSignal.timeout(8000)}:{}, authToken);
-      setClients(data.clients || []);
-      setCustomerTypesEnabled(!!data.customerTypesEnabled);
-      return true;
-    } catch (err) {
-      if(!background&&err.name!=="AbortError")setError((operationSaved?"The operation was saved, but customers could not refresh. ":"")+err.message);
-      return false;
-    }
+  async function loadClients(authToken=token,{operationSaved=false,background=false,errorGeneration=errorOwner.capture()}={}) {
+    const owner=errorGeneration,request=readTicket('clients');
+    try{const data=await apiRequest('/clients',background?{signal:AbortSignal.timeout(8000)}:{},authToken);if(!request.current())return;setClients(data.clients||[]);setCustomerTypesEnabled(!!data.customerTypesEnabled);return true;}
+    catch(error){if(request.current()&&!background&&error.name!=='AbortError'){const message=(operationSaved?'The operation was saved, but customers could not refresh. ':'')+error.message;if(operationSaved)savedWarning(message,owner);else errorOwner.setIfCurrent(owner,message);}return false;}
   }
 
-  async function loadClientDetail(id,refresh=false) {
+  async function loadClientDetail(id,refresh=false,{errorGeneration=errorOwner.capture(),operationSaved=false}={}) {
+    const owner=errorGeneration;
     if(refresh&&clientSelection.current!==id)return;
     if(!refresh){clientSelection.current=id;setSelectedClient(id);setShowEditClientModal(false);}
-    const sequence=++clientRequest.current;
-    try {setLoading(true);const data=await apiRequest(`/clients/${id}`);
-      if(sequence!==clientRequest.current||clientSelection.current!==id)return;
+    const sequence=++clientRequest.current,request=readTicket('client-detail',refresh?['clientDetail.client.notes']:[]);const done=asyncState.loading(request,setLoading);
+    try {const data=await apiRequest(`/clients/${id}`);
+      if(!request.current()||sequence!==clientRequest.current||clientSelection.current!==id)return;
       setClientDetail(data);
-    } catch(err){if(sequence===clientRequest.current&&err.name!=='AbortError')setError(err.message);}
-    finally {if(sequence===clientRequest.current)setLoading(false);}
+    } catch(err){if(request.current()&&sequence===clientRequest.current&&err.name!=='AbortError'){if(operationSaved)savedWarning('Customer changes were saved, but details could not refresh. '+err.message,owner);else errorOwner.setIfCurrent(owner,err.message);}}
+    finally {done();}
   }
   function openClientEditor(){
     if(!clientDetail||clientSelection.current!==clientDetail.client.id)return;
@@ -334,25 +365,29 @@ function Application({invalidateSession}) {
   async function handleCreateClient() {
     if (registeringCustomer) return;
     setRegisteringCustomer(true);
+    const operation=mutationTicket('handleCreateClient',['newClientForm', 'bookingForm', 'customerType', 'companyId']);
     try {
-      setError("");
+      setError("");operation.claim();
       const duplicate = clients.find(c => newClientForm.national_id.trim() && c.nationalId === newClientForm.national_id.trim());
-      if (duplicate) { triggerBookingForClient(duplicate); setInfo("Existing customer selected by National ID; no duplicate profile created."); return; }
+      if (duplicate) { triggerBookingForClient(duplicate); operation.saved("Existing customer selected by National ID; no duplicate profile created."); return; }
       if (!["first_name", "surname", "national_id", "contact_number", "nok_name", "nok_contact"].every(k => newClientForm[k]?.trim())) throw new Error("Complete all six customer details before registering.");
       if(customerTypesEnabled && customerType==='individual' && !newClientForm.physical_address?.trim()) throw new Error("Enter the individual physical address.");
       const created = await apiRequest("/clients", {
         method: "POST",
         body: JSON.stringify({ ...newClientForm, ...(customerTypesEnabled?{customer_type:"individual"}:{}), reuseExisting: true })
-      });
-      setInfo(created.reused ? "Existing customer selected; no duplicate profile created." : "Customer registered and selected for booking.");
+      }); if(!operation.active())return;
+      const selected=operation.current();
+      operation.saved(selected?(created.reused?"Existing customer selected; no duplicate profile created.":"Customer registered and selected for booking."):(created.reused?"Existing customer matched. Current selection and draft were preserved.":"Customer registered. Current selection and draft were preserved."));
+      if(selected){
       setBookingForm((p) => ({ ...p, clientId: created.clientId || "", guestName: created.name || `${newClientForm.first_name} ${newClientForm.surname}`.trim() }));
       setBookingMode("existing");
       setNewClientForm({ physical_address: "", first_name: "", surname: "", national_id: "", contact_number: "", nok_name: "", nok_contact: "", email: "", notes: "" });
+      }
 
-      await loadClients(undefined,{operationSaved:true});
-      await loadDashboard(undefined,{operationSaved:true});
+      await loadClients(undefined,{operationSaved:true,errorGeneration:operation.owner});
+      await loadDashboard(undefined,{operationSaved:true,errorGeneration:operation.owner});
     } catch (err) {
-      setError(err.message);
+      operation.fail(err);
     } finally { setRegisteringCustomer(false); }
   }
 
@@ -360,62 +395,66 @@ function Application({invalidateSession}) {
     if(modalSubmitting.current)return;
     modalSubmitting.current=true;setModalBusy(true);setFormProblem({message:'',fields:{}});
 
+    const operation=mutationTicket('handleUpdateClient'+':'+id,['editClientForm', 'selectedClient', 'showEditClientModal']);
     try {
       if(id!==editTarget.current||id!==clientSelection.current)throw new Error("Select the customer again before editing.");
-      setError("");
+      setError("");operation.claim();
       await apiRequest(`/clients/${id}`, {
         method: "PUT",
         body: JSON.stringify(Object.fromEntries(Object.entries(editClientForm).filter(([key])=>key!=="name" && key!=="phone" && (key!=="physical_address" || customerTypesEnabled))))
-      });
-      setInfo("Client details updated successfully.");
-      setShowEditClientModal(false);
-      await loadClientDetail(id,true);
-      await loadClients(undefined,{operationSaved:true});
-      await loadDashboard(undefined,{operationSaved:true});
+      }); if(!operation.active())return;
+      operation.saved("Client details updated successfully.");
+      if(operation.current())setShowEditClientModal(false);
+      await loadClientDetail(id,true,{operationSaved:true,errorGeneration:operation.owner});
+      await loadClients(undefined,{operationSaved:true,errorGeneration:operation.owner});
+      await loadDashboard(undefined,{operationSaved:true,errorGeneration:operation.owner});
     } catch (err) {
-      setFormProblem({message:err.message,fields:fieldsFromError(err)});
+      if(operation.current())setFormProblem({message:err.message,fields:fieldsFromError(err)});else operation.fail(err);
     } finally {modalSubmitting.current=false;setModalBusy(false);}
   }
 
   async function handleSaveClientNotes() {
+    const target=clientDetail.client.id;if(notesWrites.current.has(target))return;notesWrites.current.add(target);setNotesRevision(value=>value+1);
+    const operation=mutationTicket('handleSaveClientNotes'+':'+target,['selectedClient','clientDetail.client.notes']);
     try {
-      setError("");
+      setError("");operation.claim();
       await apiRequest(`/clients/${clientDetail.client.id}`, {
         method: "PUT",
         body: JSON.stringify({
           notes: clientDetail.client.notes
         })
-      });
-      setInfo("Client notes saved.");
-      await loadClientDetail(clientDetail.client.id,true);
+      }); if(!operation.active())return;
+      operation.saved(operation.current()?"Client notes saved.":"Submitted notes saved. The current draft or selection was preserved.");
+      if(operation.current())await loadClientDetail(clientDetail.client.id,true,{operationSaved:true,errorGeneration:operation.owner});
     } catch (err) {
-      setError(err.message);
-    }
+      operation.fail(err);
+    }finally{notesWrites.current.delete(target);if(operation.active())setNotesRevision(value=>value+1);}
   }
 
   async function handleDeleteClient(id) {
     if (!window.confirm("Are you sure you want to delete this client profile?")) return;
+    const operation=mutationTicket('handleDeleteClient'+':'+id,['selectedClient']);
     try {
-      setError("");
-      await apiRequest(`/clients/${id}`, { method: "DELETE" });
-      setInfo("Client profile deleted.");
-      setSelectedClient(null);
-      setClientDetail(null);
-      await loadClients(undefined,{operationSaved:true});
-      await loadDashboard(undefined,{operationSaved:true});
+      setError("");operation.claim();
+      await apiRequest(`/clients/${id}`, { method: "DELETE" }); if(!operation.active())return;
+      operation.saved("Client profile deleted.");
+      if(operation.current()){setSelectedClient(null);setClientDetail(null);}
+      await loadClients(undefined,{operationSaved:true,errorGeneration:operation.owner});
+      await loadDashboard(undefined,{operationSaved:true,errorGeneration:operation.owner});
     } catch (err) {
-      setError(err.message);
+      operation.fail(err);
     }
   }
 
   async function registerCompany() {
     if(registeringCustomer) return;
     setRegisteringCustomer(true);setError('');
+    const operation=mutationTicket('registerCompany',['companyForm', 'companyId', 'customerType']);
     try {
-      const result=await apiRequest('/clients',{method:'POST',body:JSON.stringify({...companyForm,customer_type:'company',reuseExisting:true})});
-      setCompanyId(String(result.clientId));setCustomerType('company');await loadClients(undefined,{operationSaved:true});
-      setInfo('Paying company selected. Select or register the individual guest below.');
-    } catch(e) {setError(e.message);} finally {setRegisteringCustomer(false);}
+      const result=await apiRequest('/clients',{method:'POST',body:JSON.stringify({...companyForm,customer_type:'company',reuseExisting:true})}); if(!operation.active())return;
+      const selected=operation.current();if(selected){setCompanyId(String(result.clientId));setCustomerType('company');}await loadClients(undefined,{operationSaved:true,errorGeneration:operation.owner});
+      operation.saved(selected?'Paying company selected. Select or register the individual guest below.':'Company registration saved. Current payer and guest selections were preserved.');
+    } catch(e) {operation.fail(e);} finally {setRegisteringCustomer(false);}
   }
   function triggerBookingForClient(client) {
     if(client.customerType==='company') {setCustomerType('company');setCompanyId(String(client.id));setInfo('Company selected. Select the occupying individual in reception.');return;}
@@ -472,10 +511,10 @@ function Application({invalidateSession}) {
   useBoundedRefresh({active:!!token&&(['dashboard','payments','members','rooms'].includes(activeTab)||(activeTab==='admin'&&adminSubTab==='rooms')),viewKey:activeTab+adminSubTab,read:()=>refreshCurrentView({background:true})});
 
   async function loadConfirmation(bookingId) {
-    try {
-      const c = await apiRequest(`/bookings/${bookingId}/confirmation`);
-      setConfirmCard(c);
-    } catch (e) { setError(e.message); }
+    setConfirmCard(null);confirmationTarget.current=Number(bookingId);
+    const owner=errorOwner.capture(),request=readTicket('confirmation',[],()=>confirmationTarget.current===Number(bookingId));
+    try{const data=await apiRequest(`/bookings/${bookingId}/confirmation`);if(request.current())setConfirmCard(data);}
+    catch(error){if(request.current()&&error.name!=='AbortError')errorOwner.setIfCurrent(owner,error.message);}
   }
 
   function invalidateReceipts(){receiptRequests.current.sequence++;setReceiptView(null);setReceiptPrintView(null);receiptOverlay.current?.removeAttribute('data-print-authorized');}
@@ -485,86 +524,76 @@ function Application({invalidateSession}) {
     return apiRequest(view.kind==='acknowledgment'?`/payments/${id}/acknowledgment`:`/receipts/${id}`);
   }
   async function lookupReceipt(keyOverride){
-    const sequence=++receiptRequests.current.sequence;
-    try {setError('');const key=typeof keyOverride==='string'&&keyOverride.trim()?keyOverride.trim():receiptLookup.trim();
-      if(!key)throw new Error('Enter a receipt number or payment ID.');
+    let owner=errorOwner.capture(),request=null;const sequence=++receiptRequests.current.sequence;
+    try{
+      setError('');owner=errorOwner.capture();setReceiptView(null);const key=typeof keyOverride==='string'&&keyOverride.trim()?keyOverride.trim():receiptLookup.trim();
+      if(!key)throw Error('Enter a receipt number or payment ID.');
+      if(typeof keyOverride==='string'){receiptLookupOwner.current=key;setReceiptLookup(key);}
+      request=readTicket('receipt-lookup',[],()=>receiptLookupOwner.current===key);
       const data=await apiRequest(`/receipts/${encodeURIComponent(key)}`);
-      if(sequence!==receiptRequests.current.sequence)throw staleRequest();
-      setReceiptView(data);
-    }catch(error){if(error.name!=='AbortError')setError(error.message);}
+      if(!request.current()||sequence!==receiptRequests.current.sequence)throw staleRequest();setReceiptView(data);
+    }catch(error){if(sequence===receiptRequests.current.sequence&&sessionRequests.current.active&&(!request||request.current())&&error.name!=='AbortError')errorOwner.setIfCurrent(owner,error.message);}
   }
+
   async function printReceipt(){
+    let owner=errorOwner.capture();const request=readTicket('receipt-preview',['activeTab','adminSubTab','formModalKey']);
     const sequence=++receiptRequests.current.sequence;
-    try {setError('');setReceiptPrintView(null);const data=await freshDocument(receiptView);if(sequence!==receiptRequests.current.sequence)throw staleRequest();setReceiptPrintView(data);}
-    catch(error){if(error.name!=='AbortError')setError(error.message);}
+    try {setError('');owner=errorOwner.capture();setReceiptPrintView(null);const data=await freshDocument(receiptView);if(!request.current()||sequence!==receiptRequests.current.sequence)throw staleRequest();setReceiptPrintView(data);}
+    catch(error){if(request.current()&&sequence===receiptRequests.current.sequence&&sessionRequests.current.active&&error.name!=='AbortError')errorOwner.setIfCurrent(owner,error.message);}
   }
   async function openAcknowledgment(id){
+    const request=readTicket('acknowledgment-preview',['activeTab','adminSubTab','formModalKey']);
     const sequence=++receiptRequests.current.sequence;
-    const data=await apiRequest(`/payments/${id}/acknowledgment`);
-    if(sequence!==receiptRequests.current.sequence)throw staleRequest();
+    let data;try{data=await apiRequest(`/payments/${id}/acknowledgment`);}catch(error){if(!request.current()||sequence!==receiptRequests.current.sequence)throw staleRequest();throw error;}
+    if(!request.current()||sequence!==receiptRequests.current.sequence)throw staleRequest();
     setReceiptPrintView(data);
   }
   function closePrintView(){receiptRequests.current.sequence++;setReceiptPrintView(null);}
   async function printCurrentReceipt(){
     if(printSubmitting.current||!receiptPrintView)return;
     printSubmitting.current=true;setPrintingReceipt(true);
+    const owner=errorOwner.capture(),request=readTicket('receipt-print');
     const sequence=++receiptRequests.current.sequence;
     try {const data=await freshDocument(receiptPrintView);if(sequence!==receiptRequests.current.sequence||!sessionRequests.current.active)throw staleRequest();
       if(data.kind!=='acknowledgment'&&data.receipt.paymentStatus!=='verified'&&!data.receipt.voidedAt)throw new Error('This payment no longer has a printable verified receipt.');
       flushSync(()=>setReceiptPrintView(data));const overlay=receiptOverlay.current;if(!overlay)throw staleRequest();
       overlay.setAttribute('data-print-authorized','true');
       try {window.print();}finally{overlay.removeAttribute('data-print-authorized');}
-    }catch(error){setReceiptPrintView(null);if(error.name!=='AbortError')setError('Printing stopped: current payment status could not be confirmed. '+error.message);}
+    }catch(error){if(request.current()&&sequence===receiptRequests.current.sequence){setReceiptPrintView(null);if(error.name!=='AbortError')errorOwner.setIfCurrent(owner,'Printing stopped: current payment status could not be confirmed. '+error.message);}}
     finally{printSubmitting.current=false;setPrintingReceipt(false);}
   }
 
   async function loadFinancialReport() {
-    if (!reportFilters.from || !reportFilters.to) {
-      setError("Select a From and To date first.");
-      return;
-    }
-    try {
-      setError("");
-      const qs = `from=${reportFilters.from}&to=${reportFilters.to}&groupBy=${reportFilters.groupBy}`;
-      const [financial, income, methods, balances] = await Promise.all([
-        apiRequest(`/admin/reports/financial?${qs}`),
-        apiRequest(`/admin/reports/income-by-period?${qs}`),
-        apiRequest(`/admin/reports/payments-by-method?from=${reportFilters.from}&to=${reportFilters.to}`),
-        apiRequest("/admin/reports/outstanding-balances"),
-      ]);
-      setFinancialReport({
-        financial,
-        incomeByPeriod: income.incomeByPeriod || [],
-        paymentsByMethod: methods.paymentsByMethod || [],
-        balances: balances.balances || [],outstandingTotal:balances.totalOutstanding,balanceCount:balances.totalEligibleCount,balancePagination:balances.pagination,
-      });
-    } catch (e) {
-      setError(e.message);
-    }
+    const request=readTicket('financial',['reportFilters']);asyncState.invalidate('balances');
+    if(!reportFilters.from||!reportFilters.to){setError('Select a From and To date first.');return;}
+    setError('');setFinancialReport(null);const owner=errorOwner.capture();
+    try{
+      const qs=new URLSearchParams(reportFilters);
+      const [financial,income,methods,balances]=await Promise.all([apiRequest(`/admin/reports/financial?${qs}`),apiRequest(`/admin/reports/income-by-period?${qs}`),apiRequest(`/admin/reports/payments-by-method?${qs}`),apiRequest('/admin/reports/outstanding-balances')]);
+      if(!request.current())return;
+      setFinancialReport({financial,incomeByPeriod:income.incomeByPeriod||[],paymentsByMethod:methods.paymentsByMethod||[],balances:balances.balances||[],outstandingTotal:balances.totalOutstanding,balanceCount:balances.totalEligibleCount,balancePagination:balances.pagination});
+    }catch(error){if(request.current()&&error.name!=='AbortError')errorOwner.setIfCurrent(owner,error.message);}
   }
 
   async function loadOutstandingPage(offset){
-    if(balancePageBusy)return;setBalancePageBusy(true);
-    try {const page=await apiRequest(`/admin/reports/outstanding-balances?offset=${offset}&limit=100`);setFinancialReport(previous=>previous?{...previous,balances:page.balances,outstandingTotal:page.totalOutstanding,balanceCount:page.totalEligibleCount,balancePagination:page.pagination}:previous);}
-    catch(error){if(error.name!=='AbortError')setError(error.message);}finally{setBalancePageBusy(false);}
+    if(balancePageBusy)return;const owner=errorOwner.capture(),request=readTicket('balances',['reportFilters']),done=asyncState.loading(request,setBalancePageBusy,'balances');
+    try{const data=await apiRequest(`/admin/reports/outstanding-balances?offset=${offset}&limit=100`);if(request.current())setFinancialReport(previous=>previous?{...previous,balances:data.balances,outstandingTotal:data.totalOutstanding,balanceCount:data.totalEligibleCount,balancePagination:data.pagination}:previous);}
+    catch(error){if(request.current()&&error.name!=='AbortError')errorOwner.setIfCurrent(owner,error.message);}finally{done();}
   }
 
   async function voidPayment(id) {
     const reason = window.prompt("Void reason (min 5 chars, kept in history):");
     if (!reason || reason.trim().length < 5) { setError("Void cancelled: reason too short."); return; }
+    const operation=mutationTicket('voidPayment'+':'+id,[]);
     try {
-      await apiRequest(`/payments/${id}/void`, { method: "POST", body: JSON.stringify({ reason: reason.trim() }) });
-      setInfo("Payment voided. History retained.");
-      await loadDashboard(undefined,{operationSaved:true});
-    } catch (e) { setError(e.message); }
+      await apiRequest(`/payments/${id}/void`, { method: "POST", body: JSON.stringify({ reason: reason.trim() }) }); if(!operation.active())return;
+      operation.saved("Payment voided. History retained.");
+      await loadDashboard(undefined,{operationSaved:true,errorGeneration:operation.owner});
+    } catch (e) { operation.fail(e); }
   }
 
-  async function loadAdminSummary() {
-    try {
-      const s = await apiRequest("/admin/summary");
-      setAdminSummary(s);
-    } catch (e) { setError(e.message); }
-  }
+  async function loadAdminSummary(){const owner=errorOwner.capture(),request=readTicket('summary');try{const data=await apiRequest('/admin/summary');if(request.current())setAdminSummary(data);}catch(error){if(request.current()&&error.name!=='AbortError')errorOwner.setIfCurrent(owner,error.message);}}
+
 
   useEffect(() => {
     if (token) {
@@ -579,34 +608,22 @@ function Application({invalidateSession}) {
     }
   }, [activeTab, adminSubTab]);
 
-  async function loadAdminData(tab,{operationSaved=false,background=false}={}) {
-    if(!background)setError("");
-    try {
-      if (tab === "users") {
-        const data = await apiRequest("/admin/users");
-        setUsersList(data.users);
-      } else if (tab === "rooms") {
-        const typesData = await apiRequest("/admin/room-types");
-        setAdminRoomTypesList(typesData.roomTypes);
-      } else if (tab === "settings") {
-        const data = await apiRequest("/admin/settings");
-        setSystemSettingsForm(data.settings);
-      } else if (tab === "backups") {
-        setProtectedBackupReady(null);
-        const data = await apiRequest("/backups");
-        setBackupsList(data.backups);
-        setProtectedBackupReady(data.protectedStorageReady === true);
-      } else if (tab === "auditLogs") {
-        const data = await apiRequest("/admin/audit-logs");
-        setAuditLogsList(data.logs); setAuditOffset(0); setAuditHasMore(Boolean(data.hasMore));
-      } else if (tab === "reports" || tab === "summary") {
-        const s = await apiRequest("/admin/summary");
-        setAdminSummary(s);
-      }
-    } catch (err) {
-      if(!background&&err.name!=="AbortError")setError((operationSaved?"The operation was saved, but the list could not refresh. Refresh data before continuing. ":"")+err.message);
-      return false;
-    }
+  async function loadAdminData(tab,{operationSaved=false,background=false,errorGeneration}={}){
+    if(!background&&errorGeneration===undefined)setError('');const owner=errorGeneration??errorOwner.capture();
+    if(tab==='auditLogs')return loadActivity(0,false,{errorGeneration:owner});
+    if(tab==='reports'||tab==='summary')return loadAdminSummary();
+    const resource={users:'users',rooms:'room-types',settings:'settings',backups:'backups'}[tab];if(!resource)return;
+    const request=readTicket(resource),draft=JSON.stringify(viewContext.current.systemSettingsForm);
+    try{
+      const route={users:'/admin/users',rooms:'/admin/room-types',settings:'/admin/settings',backups:'/backups'}[tab];
+      if(tab==='backups')setProtectedBackupReady(null);
+      const data=await apiRequest(route);if(!request.current())return;
+      if(tab==='users')setUsersList(data.users);
+      if(tab==='rooms')setAdminRoomTypesList(data.roomTypes);
+      if(tab==='settings'&&draft===settingsBaseline.current&&draft===JSON.stringify(viewContext.current.systemSettingsForm)){settingsBaseline.current=JSON.stringify(data.settings);setSystemSettingsForm(data.settings);}
+      if(tab==='backups'){setBackupsList(data.backups);setProtectedBackupReady(data.protectedStorageReady===true);}
+      return true;
+    }catch(error){if(request.current()&&!background&&error.name!=='AbortError'){const message=(operationSaved?'The operation was saved, but the list could not refresh. Refresh data before continuing. ':'')+error.message;if(operationSaved)savedWarning(message,owner);else errorOwner.setIfCurrent(owner,message);}return false;}
   }
 
   async function handleLogin(event) {
@@ -614,8 +631,9 @@ function Application({invalidateSession}) {
     if(signingIn)return;
     const fields = new FormData(event.currentTarget);
     setSigningIn(true);
+    const operation=mutationTicket('handleLogin',[]);
     try {
-      setError("");
+      setError("");operation.claim();
       const result = await fetch(`${API_BASE_URL}/auth/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -632,33 +650,38 @@ function Application({invalidateSession}) {
       setShowLoginPassword(false);
       setToken(result.token);
       setUser(result.user);
-      setError("");
+      setError("");operation.claim();
     } catch (requestError) {
-      setError(requestError.message);
+      operation.fail(requestError);
     } finally {setSigningIn(false);}
   }
 
   async function handleLogout() {
-    try { await apiRequest("/auth/logout",{method:"POST"}); clearSession(); }
-    catch (e) { if(e.status===401) clearSession(); else setError(e.message); }
+    const operation=mutationTicket('handleLogout',[]);
+    try { await apiRequest("/auth/logout",{method:"POST"}); if(!operation.active())return; clearSession(); }
+    catch (e) { if(e.status===401) clearSession(); else operation.fail(e); }
   }
   async function changeOwnPassword(event) {
     event.preventDefault();
+    const operation=mutationTicket('changeOwnPassword',[]);
     try {
-      await apiRequest("/auth/password",{method:"PUT",body:JSON.stringify(passwordChange)});
+      await apiRequest("/auth/password",{method:"PUT",body:JSON.stringify(passwordChange)}); if(!operation.active())return;
       setPasswordChange({currentPassword:"",password:""}); clearSession();
-      setInfo("Password changed. Sign in again.");
-    } catch(e) { setError(e.message); }
+      operation.saved("Password changed. Sign in again.");
+    } catch(e) { operation.fail(e); }
   }
-  async function loadActivity(offset=0,download=false) {
+  async function loadActivity(offset=0,download=false,{errorGeneration=errorOwner.capture()}={}){
+    const owner=errorGeneration,request=readTicket(download?'audit-download':'audit',['auditFilters']);
     const query=new URLSearchParams(Object.entries(auditFilters).filter(([,value])=>value.trim()));
-    try {
-      if(download) { saveJournalFile(await apiRequest("/admin/audit-logs/export?"+query)); return; }
-      query.set("offset",String(offset));
-      const data=await apiRequest("/admin/audit-logs?"+query);
+    try{if(download){const data=await apiRequest('/admin/audit-logs/export?'+query);if(request.current())saveJournalFile(data);return;}
+      query.set('offset',String(offset));const data=await apiRequest('/admin/audit-logs?'+query);if(!request.current())return;
       setAuditLogsList(data.logs);setAuditHasMore(data.hasMore);setAuditOffset(offset);
-    } catch(e) {setError(e.message);}
+    }catch(error){if(request.current()&&error.name!=='AbortError')errorOwner.setIfCurrent(owner,error.message);}
   }
+  useEffect(()=>{
+    const saved=event=>{if(!token||!sessionRequests.current.active)return;invalidateBusinessReads(event.detail.path,undefined,event.detail);void loadDashboard(undefined,{background:true,force:true});void refreshAvailability({force:true});};
+    window.addEventListener('ywca-saved-after-session',saved);return()=>window.removeEventListener('ywca-saved-after-session',saved);
+  },[token]);
   function clearSession() {
     if(!sessionRequests.current.active)return;
     stopRequestScope(sessionRequests.current);receiptRequests.current.sequence++;
@@ -669,8 +692,9 @@ function Application({invalidateSession}) {
    async function createBooking() {
      if (creatingBooking) return;
      setCreatingBooking(true);
-     try {
-       setError("");
+     const operation=mutationTicket('createBooking',['bookingForm', 'availQuery', 'customerType', 'companyId', 'paymentForm']);
+    try {
+       setError("");operation.claim();
        const roomId = Number(bookingForm.roomId);
        if (!bookingForm.roomId || !Number.isInteger(roomId) || roomId <= 0) {
          throw new Error("Choose an available room first.");
@@ -700,67 +724,73 @@ function Application({invalidateSession}) {
        const r = await apiRequest("/bookings", {
          method: "POST",
          body: JSON.stringify(payload),
-       });
-       setPaymentForm(p => ({ ...p, bookingId: String(r.bookingId), amount: "", reference: "" }));
+       }); if(!operation.active())return;
+       const updateDraft=operation.current();
+       if(updateDraft){setPaymentForm(p => ({ ...p, bookingId: String(r.bookingId), amount: "", reference: "" }));
        setExceptionForm(p => ({ ...p, bookingId: String(r.bookingId) }));
-       setInfo(`Booking ${r.bookingNumber || ""} created. Record payment in section 4.`);
-       await loadConfirmation(r.bookingId);
-       await loadDashboard(undefined,{operationSaved:true});
-       setBookingForm(p => ({ ...p, roomId: "" }));
+       setBookingForm(p=>({...p,roomId:""}));}
+       operation.saved(`Booking ${r.bookingNumber || ""} created. Record payment in section 4.`);
+       if(updateDraft)await loadConfirmation(r.bookingId);
+       await loadDashboard(undefined,{operationSaved:true,errorGeneration:operation.owner});
        setAvailabilityRevision(p => p + 1);
      } catch (requestError) {
-       setError(requestError.message);
+       operation.fail(requestError);
      } finally { setCreatingBooking(false); }
    }
 
   async function markCheckedIn(bookingId, barcode) {
     if (checkingIn) return;
     setCheckingIn(true);
+    const operation=mutationTicket('markCheckedIn'+':'+bookingId,['paymentForm']);
     try {
-      await apiRequest(`/bookings/${bookingId}/check-in`, { method: "POST", body: JSON.stringify({ barcode }) });
-      setInfo("Guest checked in.");
-      await loadDashboard(undefined,{operationSaved:true});
-      await loadConfirmation(bookingId);
+      await apiRequest(`/bookings/${bookingId}/check-in`, { method: "POST", body: JSON.stringify({ barcode }) }); if(!operation.active())return;
+      operation.saved("Guest checked in.");
+      await loadDashboard(undefined,{operationSaved:true,errorGeneration:operation.owner});
+      if(operation.current())await loadConfirmation(bookingId);
       setAvailabilityRevision(p => p + 1);
     } catch (requestError) {
-      setError(requestError.message);
+      operation.fail(requestError);
       throw requestError;
     } finally { setCheckingIn(false); }
   }
 
   async function markCheckedOut(bookingId, barcode) {
+    const operation=mutationTicket('markCheckedOut'+':'+bookingId,[]);
     try {
-      await apiRequest(`/bookings/${bookingId}/check-out`, { method: "POST", body: JSON.stringify({ barcode }) });
-      setInfo("Guest checked out.");
-      await loadDashboard(undefined,{operationSaved:true});
+      await apiRequest(`/bookings/${bookingId}/check-out`, { method: "POST", body: JSON.stringify({ barcode }) }); if(!operation.active())return;
+      operation.saved("Guest checked out.");
+      await loadDashboard(undefined,{operationSaved:true,errorGeneration:operation.owner});
+      if(operation.current()&&Number(viewContext.current.paymentForm?.bookingId)===bookingId)await loadConfirmation(bookingId);
       setAvailabilityRevision(p => p + 1);
     } catch (requestError) {
-      setError(requestError.message);
+      operation.fail(requestError);
       throw requestError;
     }
   }
 
   async function markRoomCleaned(roomId) {
+    const operation=mutationTicket('markRoomCleaned'+':'+roomId,[]);
     try {
-      await apiRequest(`/rooms/${roomId}/mark-cleaned`, { method: "POST" });
-      setInfo("Room marked as cleaned.");
-      await loadDashboard(undefined,{operationSaved:true});
+      await apiRequest(`/rooms/${roomId}/mark-cleaned`, { method: "POST" }); if(!operation.active())return;
+      operation.saved("Room marked as cleaned.");
+      await loadDashboard(undefined,{operationSaved:true,errorGeneration:operation.owner});
       setAvailabilityRevision(p => p + 1);
     } catch (requestError) {
-      setError(requestError.message);
+      operation.fail(requestError);
     }
   }
 
   async function addPayment() {
     if (recordingPayment) return;
     setRecordingPayment(true);
+    const operation=mutationTicket('addPayment',['paymentForm']);
     try {
-      setError("");
+      setError("");operation.claim();
       const bookingId = Number(paymentForm.bookingId);
       if (!Number.isInteger(bookingId) || bookingId <= 0 || !Number.isFinite(Number(paymentForm.amount)) || Number(paymentForm.amount) <= 0 || !/^\d+(?:\.\d{1,2}0*)?$/.test(String(paymentForm.amount).trim())) throw new Error("Select a valid booking and enter a positive payment amount with at most two decimal places.");
       if (["zipit", "bank_transfer"].includes(paymentForm.method) && !paymentForm.reference.trim()) throw new Error("ZIPIT and bank transfer require a payment reference / POP (text).");
-      const signature = JSON.stringify(paymentForm);
-      if (paymentAttempt.current?.signature !== signature) paymentAttempt.current = { signature, key: crypto.randomUUID() };
+      const signature = JSON.stringify({bookingId,amount:Number(paymentForm.amount),method:paymentForm.method,reference:paymentForm.reference.trim()});
+      const attempt=await paymentAttemptFor(user.id,signature,()=>crypto.randomUUID());paymentAttempt.current=attempt;
 
       const res = await apiRequest("/payments", {
         method: "POST",
@@ -769,48 +799,61 @@ function Application({invalidateSession}) {
           amount: Number(paymentForm.amount),
           method: paymentForm.method,
           reference: paymentForm.reference || undefined,
-          idempotencyKey: paymentAttempt.current.key,
+          idempotencyKey: attempt.key,
         }),
       });
-      paymentAttempt.current = null;
-      setReceiptView(null);
-      setPaymentForm(p => ({ ...p, amount: "", reference: "" }));
-      setInfo(`Payment #${res.paymentId} recorded as pending — manager verification required before check-in.`);
-      await loadDashboard(undefined,{operationSaved:true});
+      finishPaymentAttempt(user.id,signature,attempt);if(paymentAttempt.current===attempt)paymentAttempt.current=null;
+      if(!operation.active())return;
+      const updateDraft=operation.current(),receiptSequence=receiptRequests.current.sequence;
+      const expectedPaymentForm={...paymentForm,amount:"",reference:""};
+      const followup=updateDraft?readTicket('payment-followup',['activeTab','adminSubTab','formModalKey'],()=>JSON.stringify(viewContext.current.paymentForm)===JSON.stringify(expectedPaymentForm)):null;
+      if(updateDraft){setReceiptView(null);setPaymentForm(p => ({ ...p, amount: "", reference: "" }));}
+      const paymentStatus=res.voidedAt?'voided':res.status;
+      const feedback=paymentStatus==='pending'
+        ? `Payment #${res.paymentId} ${res.duplicate?'remains pending':'recorded as pending'} — manager verification required before check-in.`
+        : ['verified','rejected','voided'].includes(paymentStatus)
+          ? `Payment #${res.paymentId} is already ${paymentStatus}.`
+          : `Payment #${res.paymentId} was saved. Refresh payments to confirm its status.`;
+      operation.saved(feedback+(res.duplicate?' Retry returned the existing payment; no new payment was recorded.':''));
+      await loadDashboard(undefined,{operationSaved:true,errorGeneration:operation.owner});
+      if(followup?.current())await loadConfirmation(bookingId);
       try {
-        await openAcknowledgment(res.paymentId);
+        if(paymentStatus==='pending'&&followup?.current()&&receiptRequests.current.sequence===receiptSequence)await openAcknowledgment(res.paymentId);
       } catch (error) {
-        setError(`Payment #${res.paymentId} was saved as pending. Do not record it again. Its acknowledgment could not be loaded: ${error.message}`);
+        if(operation.active()&&error.name!=='AbortError')savedWarning(`Payment #${res.paymentId} was saved as pending. Do not record it again. Its acknowledgment could not be loaded: ${error.message}`,operation.owner);
       }
     } catch (requestError) {
-      setError(requestError.message);
+      operation.fail(requestError);
     } finally { setRecordingPayment(false); }
   }
 
   async function verifyPayment(id, status) {
+    const operation=mutationTicket('verifyPayment'+':'+id,['paymentForm']);
     try {
-      const result = await apiRequest(`/payments/${id}/verify`, { method: "POST", body: JSON.stringify({ status }) });
-      setInfo(`Payment ${status}.`);
-      if (result.receiptNumber) await lookupReceipt(result.receiptNumber);
-      if (paymentForm.bookingId) await loadConfirmation(Number(paymentForm.bookingId));
-      await loadDashboard(undefined,{operationSaved:true});
-    } catch (e) { setError(e.message); }
+      const result = await apiRequest(`/payments/${id}/verify`, { method: "POST", body: JSON.stringify({ status }), receiptInvalidated:operation.receiptInvalidated }); if(!operation.active())return;
+      operation.saved(`Payment ${status}.`);
+      if (result.receiptNumber&&operation.current()&&operation.receiptCurrent()) await lookupReceipt(result.receiptNumber);
+      if (operation.current()&&paymentForm.bookingId) await loadConfirmation(Number(paymentForm.bookingId));
+      await loadDashboard(undefined,{operationSaved:true,errorGeneration:operation.owner});
+    } catch (e) { operation.fail(e); }
   }
 
   async function approveException() {
+    const operation=mutationTicket('approveException',['exceptionForm']);
     try {
       await apiRequest(`/bookings/${exceptionForm.bookingId}/credit-exception`, {
         method: "POST",
         body: JSON.stringify({ reason: exceptionForm.reason }),
-      });
-      setExceptionForm(p => ({ ...p, reason: "" }));
-      setInfo("Credit exception approved and audited.");
-      if (paymentForm.bookingId) await loadConfirmation(Number(paymentForm.bookingId));
-      await loadDashboard(undefined,{operationSaved:true});
-    } catch (e) { setError(e.message); }
+      }); if(!operation.active())return;
+      if(operation.current())setExceptionForm(p => ({ ...p, reason: "" }));
+      operation.saved("Credit exception approved and audited.");
+      if (operation.current()&&paymentForm.bookingId) await loadConfirmation(Number(paymentForm.bookingId));
+      await loadDashboard(undefined,{operationSaved:true,errorGeneration:operation.owner});
+    } catch (e) { operation.fail(e); }
   }
 
   async function savePolicy() {
+    const operation=mutationTicket('savePolicy',['policyForm']);const submittedPolicy=JSON.stringify(policyForm);
     try {
       const methods = policyForm.accepted_methods.split(",").map((s) => s.trim()).filter(Boolean);
       const res = await apiRequest("/payment-policy", {
@@ -821,11 +864,11 @@ function Application({invalidateSession}) {
           deposit_fixed: Number(policyForm.deposit_fixed),
           accepted_methods: methods,
         }),
-      });
-      setPolicy({ policy: res.policy, acceptedMethods: methods });
-      setInfo(res.message);
-      await loadDashboard(undefined,{operationSaved:true});
-    } catch (e) { setError(e.message); }
+      }); if(!operation.active())return;
+      policyBaseline.current=submittedPolicy;if(operation.current())setPolicy({ policy: res.policy, acceptedMethods: methods });
+      operation.saved(res.message);
+      await loadDashboard(undefined,{operationSaved:true,errorGeneration:operation.owner});
+    } catch (e) { operation.fail(e); }
   }
 
   // ==========================================
@@ -840,6 +883,7 @@ function Application({invalidateSession}) {
     staffSubmitting.current=true;setSavingStaff(true);
     setError("");
     setInfo("");
+    const operation=mutationTicket('submitUserForm',['userForm', 'userFormMode', 'userFormOpen']);
     try {
       if (userFormMode === "create") {
         await apiRequest("/admin/users", {
@@ -850,7 +894,7 @@ function Application({invalidateSession}) {
             password: userForm.password,
             role: userForm.role,
           }),
-        });
+        }); if(!operation.active())return;
 
       } else {
         await apiRequest(`/admin/users/${userForm.id}`, {
@@ -860,15 +904,15 @@ function Application({invalidateSession}) {
             email: userForm.email,
             role: userForm.role,
           }),
-        });
+        }); if(!operation.active())return;
 
       }
-      setUserFormOpen(false);
-      setUserForm({ id: null, name: "", email: "", password: "", role: "matron" });
-      await loadAdminData("users",{operationSaved:true});
-      setInfo(userFormMode==="create"?"User account created successfully.":"User account updated successfully.");
+      if(operation.current()){setUserFormOpen(false);
+      setUserForm({ id: null, name: "", email: "", password: "", role: "matron" });}
+      await loadAdminData("users",{operationSaved:true,errorGeneration:operation.owner});
+      operation.saved(userFormMode==="create"?"User account created successfully.":"User account updated successfully.");
     } catch (err) {
-      setStaffError(err.message);setStaffErrors(staffErrorFields(err));
+      if(operation.current()){setStaffError(err.message);setStaffErrors(staffErrorFields(err));}else operation.fail(err);
     } finally {staffSubmitting.current=false;setSavingStaff(false);}
   }
 
@@ -876,30 +920,33 @@ function Application({invalidateSession}) {
     if (!confirm("Deactivate this user and preserve their history?")) return;
     setError("");
     setInfo("");
+    const operation=mutationTicket('deleteUser'+':'+id,[]);
     try {
-      await apiRequest(`/admin/users/${id}`, { method: "DELETE" });
-      setInfo("User deactivated; history retained.");
-      await loadAdminData("users",{operationSaved:true});
+      await apiRequest(`/admin/users/${id}`, { method: "DELETE" }); if(!operation.active())return;
+      operation.saved("User deactivated; history retained.");
+      await loadAdminData("users",{operationSaved:true,errorGeneration:operation.owner});
     } catch (err) {
-      setError(err.message);
+      operation.fail(err);
     }
   }
 
   async function disableUser(id) {
     if (!confirm("Disable this staff member's login?")) return;
+    const operation=mutationTicket('disableUser'+':'+id,[]);
     try {
-      await apiRequest(`/admin/users/${id}/disable`, { method: "PUT" });
-      setInfo("Login disabled.");
-      await loadAdminData("users",{operationSaved:true});
-    } catch (err) { setError(err.message); }
+      await apiRequest(`/admin/users/${id}/disable`, { method: "PUT" }); if(!operation.active())return;
+      operation.saved("Login disabled.");
+      await loadAdminData("users",{operationSaved:true,errorGeneration:operation.owner});
+    } catch (err) { operation.fail(err); }
   }
 
   async function enableUser(id) {
+    const operation=mutationTicket('enableUser'+':'+id,[]);
     try {
-      await apiRequest(`/admin/users/${id}/enable`, { method: "PUT" });
-      setInfo("Login enabled.");
-      await loadAdminData("users",{operationSaved:true});
-    } catch (err) { setError(err.message); }
+      await apiRequest(`/admin/users/${id}/enable`, { method: "PUT" }); if(!operation.active())return;
+      operation.saved("Login enabled.");
+      await loadAdminData("users",{operationSaved:true,errorGeneration:operation.owner});
+    } catch (err) { operation.fail(err); }
   }
 
   async function submitPasswordReset() {
@@ -908,16 +955,17 @@ function Application({invalidateSession}) {
 
     setError("");
     setInfo("");
+    const operation=mutationTicket('submitPasswordReset',['passwordResetState']);
     try {
       const password=passwordResetState.password;if(password.length<12||new TextEncoder().encode(password).length>72||password==="ChangeMe123!")throw Object.assign(new Error("Use a non-default password of at least 12 characters and at most 72 UTF-8 bytes."),{validationErrors:{password:{_errors:["Use at least 12 characters and at most 72 UTF-8 bytes."]}}});
       await apiRequest(`/admin/users/${passwordResetState.userId}/reset-password`, {
         method: "PUT",
         body: JSON.stringify({ password: passwordResetState.password }),
-      });
-      setInfo(`Password reset successfully for ${passwordResetState.email}`);
-      setPasswordResetState({ open: false, userId: null, email: "", password: "" });
+      }); if(!operation.active())return;
+      operation.saved(`Password reset successfully for ${passwordResetState.email}`);
+      if(operation.current())setPasswordResetState({ open: false, userId: null, email: "", password: "" });
     } catch (err) {
-      setFormProblem({message:err.message,fields:fieldsFromError(err)});
+      if(operation.current())setFormProblem({message:err.message,fields:fieldsFromError(err)});else operation.fail(err);
     } finally {modalSubmitting.current=false;setModalBusy(false);}
   }
 
@@ -930,6 +978,7 @@ function Application({invalidateSession}) {
 
     setError("");
     setInfo("");
+    const operation=mutationTicket('submitRoomTypeForm',['roomTypeForm', 'roomTypeFormMode', 'roomTypeFormOpen']);
     try {
       if (roomTypeFormMode === "create") {
         await apiRequest("/admin/room-types", {
@@ -938,8 +987,8 @@ function Application({invalidateSession}) {
             name: roomTypeForm.name,
             price: Number(roomTypeForm.price),
           }),
-        });
-        setInfo("Room type created.");
+        }); if(!operation.active())return;
+        operation.saved("Room type created.");
       } else {
         await apiRequest(`/admin/room-types/${roomTypeForm.id}`, {
           method: "PUT",
@@ -947,15 +996,15 @@ function Application({invalidateSession}) {
             name: roomTypeForm.name,
             price: Number(roomTypeForm.price),
           }),
-        });
-        setInfo("Room type updated.");
+        }); if(!operation.active())return;
+        operation.saved("Room type updated.");
       }
-      setRoomTypeFormOpen(false);
-      setRoomTypeForm({ id: null, name: "", price: 0 });
-      await loadAdminData("rooms",{operationSaved:true});
-      await loadDashboard(undefined,{operationSaved:true});
+      if(operation.current()){setRoomTypeFormOpen(false);
+      setRoomTypeForm({ id: null, name: "", price: 0 });}
+      await loadAdminData("rooms",{operationSaved:true,errorGeneration:operation.owner});
+      await loadDashboard(undefined,{operationSaved:true,errorGeneration:operation.owner});
     } catch (err) {
-      setFormProblem({message:err.message,fields:fieldsFromError(err)});
+      if(operation.current())setFormProblem({message:err.message,fields:fieldsFromError(err)});else operation.fail(err);
     } finally {modalSubmitting.current=false;setModalBusy(false);}
   }
 
@@ -963,13 +1012,14 @@ function Application({invalidateSession}) {
     if (!confirm("Delete this room type profile?")) return;
     setError("");
     setInfo("");
+    const operation=mutationTicket('deleteRoomType'+':'+id,[]);
     try {
-      await apiRequest(`/admin/room-types/${id}`, { method: "DELETE" });
-      setInfo("Room type profile deleted.");
-      await loadAdminData("rooms",{operationSaved:true});
-      await loadDashboard(undefined,{operationSaved:true});
+      await apiRequest(`/admin/room-types/${id}`, { method: "DELETE" }); if(!operation.active())return;
+      operation.saved("Room type profile deleted.");
+      await loadAdminData("rooms",{operationSaved:true,errorGeneration:operation.owner});
+      await loadDashboard(undefined,{operationSaved:true,errorGeneration:operation.owner});
     } catch (err) {
-      setError(err.message);
+      operation.fail(err);
     }
   }
 
@@ -983,6 +1033,7 @@ function Application({invalidateSession}) {
     setError("");
     setInfo("");
     setRoomFormError("");
+    const operation=mutationTicket('submitRoomForm',['roomForm', 'roomFormMode', 'roomFormOpen']);
     try {
       if (roomFormMode === "create") {
         await apiRequest("/admin/rooms", {
@@ -993,8 +1044,8 @@ function Application({invalidateSession}) {
             status: roomForm.status,
             is_under_maintenance: roomForm.maintenance ? 1 : 0,
           }),
-        });
-        setInfo("Physical room registered.");
+        }); if(!operation.active())return;
+        operation.saved("Physical room registered.");
       } else {
         await apiRequest(`/admin/rooms/${roomForm.id}`, {
           method: "PUT",
@@ -1004,15 +1055,15 @@ function Application({invalidateSession}) {
             status: roomForm.status,
             is_under_maintenance: roomForm.maintenance ? 1 : 0,
           }),
-        });
-        setInfo("Room configuration updated.");
+        }); if(!operation.active())return;
+        operation.saved("Room configuration updated.");
       }
-      setRoomFormOpen(false);
-      setRoomForm({ id: null, number: "", bedType: "", status: "vacant" });
-      await loadDashboard(undefined,{operationSaved:true});
-      await loadAdminData("rooms",{operationSaved:true});
+      if(operation.current()){setRoomFormOpen(false);
+      setRoomForm({ id: null, number: "", bedType: "", status: "vacant" });}
+      await loadDashboard(undefined,{operationSaved:true,errorGeneration:operation.owner});
+      await loadAdminData("rooms",{operationSaved:true,errorGeneration:operation.owner});
     } catch (err) {
-      setFormProblem({message:err.message,fields:fieldsFromError(err)});
+      if(operation.current())setFormProblem({message:err.message,fields:fieldsFromError(err)});else operation.fail(err);
     } finally {modalSubmitting.current=false;setModalBusy(false);}
   }
 
@@ -1020,12 +1071,13 @@ function Application({invalidateSession}) {
     if (!confirm("Remove this physical room from the system?")) return;
     setError("");
     setInfo("");
+    const operation=mutationTicket('deleteRoom'+':'+id,[]);
     try {
-      await apiRequest(`/admin/rooms/${id}`, { method: "DELETE" });
-      setInfo("Room deleted.");
-      await loadDashboard(undefined,{operationSaved:true});
+      await apiRequest(`/admin/rooms/${id}`, { method: "DELETE" }); if(!operation.active())return;
+      operation.saved("Room deleted.");
+      await loadDashboard(undefined,{operationSaved:true,errorGeneration:operation.owner});
     } catch (err) {
-      setError(err.message);
+      operation.fail(err);
     }
   }
 
@@ -1035,15 +1087,16 @@ function Application({invalidateSession}) {
   async function submitSettings() {
     setError("");
     setInfo("");
+    const operation=mutationTicket('submitSettings',['systemSettingsForm']);const submittedSettings=JSON.stringify(systemSettingsForm);
     try {
       await apiRequest("/admin/settings", {
         method: "POST",
         body: JSON.stringify(systemSettingsForm),
-      });
-      setInfo("System configurations updated.");
-      await loadDashboard(undefined,{operationSaved:true});
+      }); if(!operation.active())return;
+      settingsBaseline.current=submittedSettings;operation.saved("System configurations updated.");
+      await loadDashboard(undefined,{operationSaved:true,errorGeneration:operation.owner});
     } catch (err) {
-      setError(err.message);
+      operation.fail(err);
     }
   }
 
@@ -1055,12 +1108,13 @@ function Application({invalidateSession}) {
     setError("");
     setInfo("");
     setBackupBusy(true);
+    const operation=mutationTicket('runBackup',[]);
     try {
-      const result = await apiRequest("/backups/run", { method: "POST" });
-      setInfo(`New database backup created: ${result.filename}`);
-      await loadAdminData("backups",{operationSaved:true});
+      const result = await apiRequest("/backups/run", { method: "POST" }); if(!operation.active())return;
+      operation.saved(`New database backup created: ${result.filename}`);
+      await loadAdminData("backups",{operationSaved:true,errorGeneration:operation.owner});
     } catch (err) {
-      setError(err.message);
+      operation.fail(err);
     } finally {
       setBackupBusy(false);
     }
@@ -1075,7 +1129,7 @@ function Application({invalidateSession}) {
                  <h3>Receipt Lookup &amp; Reprint</h3>
                  <p className="since-text">Finding or printing never creates a new payment or receipt.</p>
                  <div className="form-group-row">
-                   <div className="form-group"><label htmlFor="ui-app-field-1">Receipt number or payment ID</label><input id="ui-app-field-1" placeholder="RCP-2026-000001" value={receiptLookup} onChange={(e) => setReceiptLookup(e.target.value)} /></div>
+                   <div className="form-group"><label htmlFor="ui-app-field-1">Receipt number or payment ID</label><input id="ui-app-field-1" placeholder="RCP-2026-000001" value={receiptLookup} onChange={(e) => {receiptLookupOwner.current=e.target.value;setReceiptLookup(e.target.value);}} /></div>
                    <div className="form-group"><label>&nbsp;</label><button type="button" className="btn btn-secondary" onClick={lookupReceipt}>Find Receipt</button></div>
                  </div>
                  {receiptView && (
@@ -1113,7 +1167,7 @@ function Application({invalidateSession}) {
                          <td>{p.reference || "-"}</td>
                          <td>{formatDateTime(p.paidAt)}</td>
                          <td>
-                           {p.status === "pending" && <button type="button" className="btn btn-xs btn-secondary" onClick={async () => { try { await openAcknowledgment(p.id); } catch (e) { setError(e.message); } }}>Acknowledgment</button>}
+                           {p.status === "pending" && <button type="button" className="btn btn-xs btn-secondary" onClick={async () => { const owner=errorOwner.capture();try { await openAcknowledgment(p.id); } catch (e) {if(e.name!=='AbortError')errorOwner.setIfCurrent(owner,e.message); } }}>Acknowledgment</button>}
                            {p.status === "verified" && (
                              <button type="button" className="btn btn-xs btn-secondary" onClick={() => { setReceiptLookup(String(p.id)); lookupReceipt(String(p.id)); }}>Receipt</button>
                            )}
@@ -1371,7 +1425,7 @@ function Application({invalidateSession}) {
         {/* ALERTS AND LOADING STATE */}
         <div className="alert-container">
           {error && <div className="alert alert-error" role="alert"> {error}</div>}
-          {info && <div className="alert alert-info" role="status">ℹ {info}</div>}
+          {info && <div className="alert alert-info" role="status">ℹ <span>{info}</span></div>}
           {loading && <div className="loading-pill">⏳ Synchronizing with local data server...</div>}
         </div>
 
@@ -1441,11 +1495,14 @@ function Application({invalidateSession}) {
               {confirmCard && <div className="booking-summary"><strong>Booking {confirmCard.bookingNumber} — {confirmCard.status}</strong><p>{confirmCard.clientName} · Room {confirmCard.roomNumber}</p><p>{formatDateTime(confirmCard.start)} to {formatDateTime(confirmCard.checkoutDate)}</p><p>Total: {currencySymbol}{Number(confirmCard.total).toFixed(2)} · Required verified payment: {currencySymbol}{Number(confirmCard.required).toFixed(2)} · Verified: {currencySymbol}{Number(confirmCard.paid).toFixed(2)} · Balance: {currencySymbol}{Number(confirmCard.balance).toFixed(2)}</p></div>}
               {dashboard.bookingManagementReady && <BookingManagement bookings={bookings} rooms={rooms} apiRequest={apiRequest}
                 money={value => currencySymbol + Number(value).toFixed(2)} dateLabel={formatDateTime} localDateTime={localDateTime}
-                onChanged={async id => {
-                  setConfirmCard(null);
+                captureErrorGeneration={errorOwner.capture}
+                onChanged={async (id,mode,message,errorGeneration) => {
+                  if(!sessionRequests.current.active)return;
+                  if(message)savedInfo(message);
+                  if(Number(confirmationTarget.current)===id){confirmationTarget.current=null;asyncState.invalidate('confirmation');}setConfirmCard(current=>Number(current?.id)===id?null:current);
                   setAvailabilityRevision(value => value + 1);
                   setPaymentForm(form => Number(form.bookingId) === id ? {...form,bookingId:"",amount:""} : form);
-                  await loadDashboard(undefined,{operationSaved:true});
+                  await loadDashboard(undefined,{operationSaved:true,errorGeneration});
                 }} />}
             </section>
             <section className="operations-card" aria-labelledby="payment-heading">
@@ -1464,7 +1521,7 @@ function Application({invalidateSession}) {
                        setPaymentForm(p => ({ ...p, bookingId: id, amount: "", reference: "" }));
                        setExceptionForm(p => ({ ...p, bookingId: id }));
                        setReceiptView(null);
-                       if (id) loadConfirmation(Number(id)); else setConfirmCard(null);
+                       if (id) loadConfirmation(Number(id)); else {confirmationTarget.current=null;asyncState.invalidate('confirmation');setConfirmCard(null);}
                      }}
                    >
                      <option value="">-- Select Active Booking --</option>
@@ -1685,7 +1742,7 @@ function Application({invalidateSession}) {
                           type="button" 
                           className="btn btn-success btn-xs"
                           style={{ marginTop: "8px" }}
-                          disabled={clientDetail.client.customer_type==='company'} onClick={handleSaveClientNotes}
+                          disabled={clientDetail.client.customer_type==='company'||notesWrites.current.has(clientDetail.client.id)} onClick={handleSaveClientNotes}
                         >
                            Save Notes
                         </button>
@@ -2713,7 +2770,7 @@ function Application({invalidateSession}) {
             await requireRoomKeyCheckout(apiRequest, scanTarget.bookingId);
             await markCheckedOut(scanTarget.bookingId, barcode);
           }
-          setScanTarget(null);
+          setScanTarget(current=>current?.bookingId===scanTarget.bookingId&&current?.direction===scanTarget.direction?null:current);
         }} />}
     </div>
   );

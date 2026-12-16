@@ -30,3 +30,13 @@ jobs:
         run: node tools/ci/run.mjs --suite security --output evidence/ci-security
       - name: Locked dependency audits (zero findings required)
         run: node tools/ci/run.mjs --suite audits --install --output evidence/ci-audits
+      - name: Retain allowlisted security qualification evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: security-qualification-${{ github.sha }}
+          path: |
+            evidence/ci-security/public/qualification.json
+            evidence/ci-audits/public/qualification.json
+          if-no-files-found: error
+          retention-days: 14

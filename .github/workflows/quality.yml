@@ -44,7 +44,15 @@ jobs:
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: qualification-${{ github.sha }}
-          path: evidence/ci/qualification.json
+          path: |
+            evidence/ci/public/qualification.json
+            evidence/ci/public/browser-base.json
+            evidence/ci/public/browser-barcodes.json
+            evidence/ci/public/browser-manual.json
+            evidence/ci/public/browser-business-browser.json
+            evidence/ci/public/browser-redesign.json
+            evidence/ci/public/browser-final-repairs.json
+            evidence/ci/public/browser-lan.json
           if-no-files-found: error
           retention-days: 14
   quality-gate:

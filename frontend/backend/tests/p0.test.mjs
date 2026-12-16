@@ -71,6 +71,13 @@ test("booking number + unpaid blocked", async () => {
 });
 
 
+test('payment retry reports actual status; intentional identical payments have separate keys',async()=>{
+ const b=await api('/bookings',{method:'POST',body:JSON.stringify({roomId,guestName:'Synthetic Idempotency',source:'manual',checkInExpectedAt:'2035-01-01T10:00:00Z',checkOutExpectedAt:'2035-01-02T10:00:00Z'})},managerToken);assert.equal(b.status,201);
+ const data={bookingId:b.body.bookingId,amount:12.5,method:'cash',idempotencyKey:'synthetic-focused-payment-a'};const send=body=>api('/payments',{method:'POST',body:JSON.stringify(body)},matronToken);const a=await send(data),retry=await send(data);assert.equal(a.status,201);assert.equal(retry.body.paymentId,a.body.paymentId);assert.equal(retry.body.status,'pending');
+ assert.equal((await api('/payments/'+a.body.paymentId+'/verify',{method:'POST',body:JSON.stringify({status:'verified'})},matronToken)).status,403);assert.equal((await api('/payments/'+a.body.paymentId+'/verify',{method:'POST',body:JSON.stringify({status:'verified'})},managerToken)).status,200);const verified=await send(data);assert.equal(verified.body.paymentId,a.body.paymentId);assert.equal(verified.body.status,'verified');assert.equal(verified.body.duplicate,true);
+ const second={...data,idempotencyKey:'synthetic-focused-payment-b'},c=await send(second);assert.equal(c.body.status,'pending');assert.notEqual(c.body.paymentId,a.body.paymentId);assert.equal((await send(second)).body.paymentId,c.body.paymentId);assert.equal((await api('/payments/'+c.body.paymentId+'/verify',{method:'POST',body:JSON.stringify({status:'rejected'})},managerToken)).status,200);assert.equal((await send(second)).body.status,'rejected');const rows=(await api('/dashboard',{},managerToken)).body.payments.filter(p=>p.bookingId===b.body.bookingId);assert.equal(rows.length,2);assert.deepEqual(rows.map(p=>p.amount),[12.5,12.5]);
+});
+
 test("unverified payment ignored; matron cannot verify; manager verifies then check-in", async () => {
   const d = await api("/dashboard", {}, managerToken);
   const need = d.body.bookings.find((x) => x.id === bookingA).requiredAmount;

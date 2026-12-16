@@ -1,3 +1,4 @@
+import {installAsyncContext} from './helpers/async-harness.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -27,7 +28,7 @@ function setup(fields,status=200){
     fetch:async(url,options)=>{calls.push({url,options});return {ok:status===200,json:async()=>status===200?result:{message:'Invalid email or password.'}};},
     setToken:value=>state.token=value,setUser:value=>state.user=value,setError:value=>state.error=value
   });
-  vm.runInContext(handler,context);
+  installAsyncContext(context);vm.runInContext(handler,context);
   const event={currentTarget:fields,preventDefault:()=>{state.prevented=true;}};
   return {context,calls,state,event};
 }

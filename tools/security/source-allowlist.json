@@ -9,23 +9,23 @@
     },
     {
       "path": ".github/workflows/quality.yml",
-      "size": 2567,
-      "sha256": "1aeb367b25845929814347548863df027e4219f824ebb3c08773716dc28ce14c"
+      "size": 2969,
+      "sha256": "8ac1e6a330b426ccca391dbae61ea25650142067815d480691cdb84eee131f1e"
     },
     {
       "path": ".github/workflows/release.yml",
-      "size": 5059,
-      "sha256": "8183a5b769059608d0fce081ae9e50ab4b959dbfc7c4b6c94eae78b90a253390"
+      "size": 5913,
+      "sha256": "81fc1f7c99bfa20b42378a1b6176b36df716e08eb4b75c4a1a03e21d1f29a7e4"
     },
     {
       "path": ".github/workflows/security.yml",
-      "size": 1151,
-      "sha256": "c75608978c07b457f36a6d22ec260aefbb8a10c71070a72f3871a1ab32316e2e"
+      "size": 1595,
+      "sha256": "9c8b6d13d2978f239326f3eff3439bdedcc4e58f50c7268ca5ece4c138657470"
     },
     {
       "path": ".gitignore",
-      "size": 9168,
-      "sha256": "b0a48d5739913a3a4db3a8469bcb0ce024549954f08df9d76eeac48cb6abd091"
+      "size": 9878,
+      "sha256": "1e5c9ca2d0da3c1fe11f4d203d6a3ba86bef5793cff1e26a346eafd2e137a5bb"
     },
     {
       "path": ".node-version",
@@ -39,8 +39,8 @@
     },
     {
       "path": "business-audit/business-logic-audit.test.mjs",
-      "size": 13939,
-      "sha256": "dae1da8a5c2d495a1509e88384b62fbce5fc7be3e182fbf375909a2ab43fbc6c"
+      "size": 15029,
+      "sha256": "c11e6e69d758296e1274c9ff986a7f543b538f22a7c454fe29d7bd03376e9c88"
     },
     {
       "path": "business-audit/fresh-credentials-audit.test.mjs",
@@ -73,14 +73,34 @@
       "sha256": "d9fcfc18fb0bd16305440104ea9ac9baf9080d2fc83bccc7e79879f83d74869e"
     },
     {
+      "path": "docs/production/ASYNC_STATE_INVENTORY.md",
+      "size": 30288,
+      "sha256": "00428986e62967cea41dd571bd29351435ea16ae0e7653e81bec71c07aa15a4f"
+    },
+    {
+      "path": "docs/production/RELEASE_QUALIFICATION_DIAGNOSTICS.md",
+      "size": 10236,
+      "sha256": "649dc540f0989dc9ee6a73a0b1f174f78d502f9578fc19e17de8da4411f23874"
+    },
+    {
+      "path": "final-functional-repairs/async-state.spec.mjs",
+      "size": 12374,
+      "sha256": "a0afafd8de51b60f3f25d09fa70072c6c6a87a87b2f6b52218b98b41b58964d6"
+    },
+    {
       "path": "final-functional-repairs/playwright.config.mjs",
-      "size": 457,
-      "sha256": "a4b458b47a2589b7c1b65565fa9375f07ce6603e7b61380bee2356b7dfbf21a2"
+      "size": 508,
+      "sha256": "09fbe4357a649d48185064e03bbf54bdd25a798b68b55ed9ead62092e0b48544"
+    },
+    {
+      "path": "final-functional-repairs/qualification.spec.mjs",
+      "size": 7958,
+      "sha256": "b71c3426b651d08b773ccbd5956f372273bbc9c934ece039baebf3aa8e138664"
     },
     {
       "path": "final-functional-repairs/repairs.spec.mjs",
-      "size": 28123,
-      "sha256": "2465df628a887e5f22e75f7973c816adbb2d39c0269f1f2dd6ce37a18421d64b"
+      "size": 28146,
+      "sha256": "1635112e1d1eeeaeac7e3a022b7ddf566b2d11640cb212ffd4e9e1d1396e0c7b"
     },
     {
       "path": "final-functional-repairs/review-check.mjs",
@@ -289,8 +309,8 @@
     },
     {
       "path": "frontend/backend/src/server.js",
-      "size": 109976,
-      "sha256": "aeb51613297ce925ddce03e0a09f57b7b687eb673d96834274eed8bfd68a1f3c"
+      "size": 110131,
+      "sha256": "f147022df99f3bf28a34566b8a3900c14de1a4355a02029576859e21ba5264cc"
     },
     {
       "path": "frontend/backend/src/sqlite-backup.js",
@@ -424,8 +444,8 @@
     },
     {
       "path": "frontend/backend/tests/p0.test.mjs",
-      "size": 8775,
-      "sha256": "be548544e53bd72f333d956f55987d7068a42dae271cb43fd8fda90c3f7d6f2f"
+      "size": 10631,
+      "sha256": "21bb2b375b7833256b63097d09ee18a9fb59baed312d5577a0b3671b6bb6ed5c"
     },
     {
       "path": "frontend/backend/tests/p0f.test.mjs",
@@ -544,8 +564,13 @@
     },
     {
       "path": "frontend/e2e/fixtures.mjs",
-      "size": 2595,
-      "sha256": "2da42c64ec0b860debfe193de221f117744ef683771fa577f7ccdb7a2ee4454d"
+      "size": 2618,
+      "sha256": "991a01c25e3efe2e1be826c17b2c6752e5db3086d255ff0f4a4cf0388df88e65"
+    },
+    {
+      "path": "frontend/e2e/login-readiness.mjs",
+      "size": 727,
+      "sha256": "225655bc9f1f12afe5b9d0f4fc9b7dd1d12dfc510e2ebefa118b3f0939e70fad"
     },
     {
       "path": "frontend/e2e/operationalSnapshot.mjs",
@@ -624,8 +649,8 @@
     },
     {
       "path": "frontend/src/App.jsx",
-      "size": 164933,
-      "sha256": "a9b4daf1c53771697f953fb0e7fd0a5384e8c89c129a0a278fd1dc543c91d164"
+      "size": 182237,
+      "sha256": "5722db7084343e10e40749e586480d16eb1b474dac8c124ef24122f1fdaf1e10"
     },
     {
       "path": "frontend/src/assets/hero.png",
@@ -643,9 +668,14 @@
       "sha256": "5be21acd42eb7b896e517f4e0f0f11eb5c5d9e54fbbcebe9453f033008fcca6f"
     },
     {
+      "path": "frontend/src/asyncState.js",
+      "size": 3043,
+      "sha256": "afb4a6818e38beced475d407d88d086722547ecdc9f388d0ea54e77651c7bed5"
+    },
+    {
       "path": "frontend/src/BookingManagement.jsx",
-      "size": 7193,
-      "sha256": "065d4592195142995e0add19a7b435a574442ffb625e984b4af0891a89009865"
+      "size": 7284,
+      "sha256": "9aba0065c883c8216731bb75787f019fbbe48f660c6d56c5b8716d36d882004c"
     },
     {
       "path": "frontend/src/checkInAvailability.js",
@@ -659,8 +689,13 @@
     },
     {
       "path": "frontend/src/EndOfShift.jsx",
-      "size": 15036,
-      "sha256": "29548c5fd48d28bd3b81b8c8c3eed3d06df06fd4d065f19aa4ab445ab75e7635"
+      "size": 17109,
+      "sha256": "2a2dd45a586ed049b85820bd2db8577b4094f3e1cef3eb0ba22cdc544c04643b"
+    },
+    {
+      "path": "frontend/src/errorOwnership.js",
+      "size": 350,
+      "sha256": "154063de47d42973d7e4d463101f6b37ef9a172e3aaa89f20cf6d869f2e8033d"
     },
     {
       "path": "frontend/src/FormFeedback.jsx",
@@ -704,13 +739,13 @@
     },
     {
       "path": "frontend/src/requestScope.js",
-      "size": 580,
-      "sha256": "cd3417750e7fd7ae9efbb8c1876172675b64194764469b68de4ec8eb57f148bc"
+      "size": 622,
+      "sha256": "d4b0443647b2bd3f5635d044393af42f6d05f8cc4310212e082fad08f85c8fb5"
     },
     {
       "path": "frontend/src/RoomKeyManagement.jsx",
-      "size": 6303,
-      "sha256": "754d804c592a3c052403210d53d86aba7923df96d65727dd607fa19e38cdd508"
+      "size": 7499,
+      "sha256": "c8f01b0361d086edb2e609d505ef81b33f9d25f563fbdaf0ccb4cf900cd738c9"
     },
     {
       "path": "frontend/src/RoomKeys.css",
@@ -738,14 +773,24 @@
       "sha256": "4ceaaf02d967e3169f48b8e287c626f2a07cdfff72b8f826fe98163570d83522"
     },
     {
+      "path": "frontend/src/useAsyncState.js",
+      "size": 618,
+      "sha256": "5948f20d92846d925bc795c39eb8255d58fc46a4845e94743e414b336d9d9eda"
+    },
+    {
       "path": "frontend/src/useBoundedRefresh.js",
       "size": 721,
       "sha256": "53defbf4d3a6f00a44a8de45e05470f4cb146c3b7b7240ff7c8c69045eaaa48a"
     },
     {
+      "path": "frontend/tests/async-consistency.test.mjs",
+      "size": 31438,
+      "sha256": "80ebf6aec5fbdfd1d70baeb023583e6ed6eae789b4dca22f3686be79ba7ed661"
+    },
+    {
       "path": "frontend/tests/bounded-refresh.test.mjs",
-      "size": 2792,
-      "sha256": "fba611a9d83e43f2ed58bcfdb576617a0a43b83c52b9013058905a1385f9b288"
+      "size": 2940,
+      "sha256": "579c5617080c8590c74ca8396b165430e081c8faac60290bfaf7f67965f6afae"
     },
     {
       "path": "frontend/tests/check-in-availability.test.mjs",
@@ -753,9 +798,14 @@
       "sha256": "cbed6bd14400510870d0e01a69a6861a0fe0a31a86de5cd8ff2a7ad333e1ae3b"
     },
     {
+      "path": "frontend/tests/component-async.test.mjs",
+      "size": 5441,
+      "sha256": "f12533ef6fa21ffd5d885aa3be98688fc45151762e714d968d405d399c12aec7"
+    },
+    {
       "path": "frontend/tests/customer-booking.test.mjs",
-      "size": 14258,
-      "sha256": "251e1b5abd2f79ff6695f27e120115d0e77254e577c68747676c2a2ae1564719"
+      "size": 14474,
+      "sha256": "d1f2e1b42431211ee7e77119f408fb887538245afe7a68dc48f9827e17367b29"
     },
     {
       "path": "frontend/tests/e2e-isolation.test.mjs",
@@ -763,9 +813,19 @@
       "sha256": "dc4302f86d03d4a4b4fca6cf49933ddd30ec7506e70946ce79fbdc653f7d94db"
     },
     {
+      "path": "frontend/tests/error-ownership.test.mjs",
+      "size": 4723,
+      "sha256": "0a2966d02e5e9bfe2c063839ef7a6bac4086e10fc7f6b89a228b2d872d131d51"
+    },
+    {
       "path": "frontend/tests/final-session.test.mjs",
-      "size": 2417,
-      "sha256": "00df2b0724e06db21f5446e37a937ed4bb5ed4cbd8392b7e1e9e9de245e5c8b7"
+      "size": 2517,
+      "sha256": "b114dbfbafdc64bbe9c2dc0e94339c05f0a86ee9817e378387f2d376191ad4be"
+    },
+    {
+      "path": "frontend/tests/helpers/async-harness.mjs",
+      "size": 5304,
+      "sha256": "6269cec54e3f47f3a2945d39993c0796f69d2e0cc51b7ecd6a62908950d3a4d0"
     },
     {
       "path": "frontend/tests/journal-download.test.mjs",
@@ -779,8 +839,18 @@
     },
     {
       "path": "frontend/tests/login-payload.test.mjs",
-      "size": 3175,
-      "sha256": "50e4610648a0e0400a553388aaac9dd4947866c33687cb59d3d962659eea9055"
+      "size": 3270,
+      "sha256": "3da1433c696534581105451a332677a993836b8ce0b7ba3610824d17c8d7400a"
+    },
+    {
+      "path": "frontend/tests/login-readiness.test.mjs",
+      "size": 2046,
+      "sha256": "9a64f662bfbc5b20879f25630af04e420640b301905214c659d8abad891b2f9c"
+    },
+    {
+      "path": "frontend/tests/read-error-ownership.test.mjs",
+      "size": 5531,
+      "sha256": "90bf6d5ce214f478aa46f3cda3d6534b6745504304c76911fb0afa6dc0f24365"
     },
     {
       "path": "frontend/tests/room-key-scanning.test.mjs",
@@ -804,8 +874,8 @@
     },
     {
       "path": "lan-readiness-repairs/lan.spec.mjs",
-      "size": 14981,
-      "sha256": "11f95f3d25039b6e8a5396f113cd6fa48ade4417225c78a20a085f35fdc20211"
+      "size": 14945,
+      "sha256": "454ae5ce18bf760db6e7d5d13153db3eb52bfb9487be42cba09e4bbd54ccb86f"
     },
     {
       "path": "lan-readiness-repairs/playwright.config.mjs",
@@ -858,9 +928,24 @@
       "sha256": "06230f74598598bc29893d85ea0d8882c95f671d5a44e6eb311ea9da80e3454b"
     },
     {
+      "path": "tools/ci/browser-test-catalog.json",
+      "size": 14937,
+      "sha256": "d97325b7c8a3a5f1e10b5e89e07f0185bca9cf2a50880dbf3f45bdd9a2ad58a3"
+    },
+    {
       "path": "tools/ci/diagnostics.mjs",
-      "size": 6491,
-      "sha256": "7092a229f9ba8bfeaee3213e230cb20d7400bdf66342e2bb9ae35b0c9f4ca85e"
+      "size": 8904,
+      "sha256": "0b2bbb9b917ce1a4e31a8ce459f02adf9e12091ec50f65b153febbf3ba8f2c08"
+    },
+    {
+      "path": "tools/ci/edge-version.mjs",
+      "size": 800,
+      "sha256": "9e1f65f6ee654153cc7c76ba007973353295934d7e544b9900940d570f5e34d5"
+    },
+    {
+      "path": "tools/ci/evidence.test.mjs",
+      "size": 8285,
+      "sha256": "f0bf656a9806d26d3cdeb1340caf73d856e0cd465a362f6df8651ea6f906d06c"
     },
     {
       "path": "tools/ci/Parse-Scripts.ps1",
@@ -869,13 +954,13 @@
     },
     {
       "path": "tools/ci/policy.mjs",
-      "size": 2297,
-      "sha256": "746d36aae5938277b74ce27130274bdc027956c994055a89fffd34f810726051"
+      "size": 2298,
+      "sha256": "a4ed8e94dc691d48f83306116aa35bf3d2e2ebad38620519db71decc14e68387"
     },
     {
       "path": "tools/ci/policy.test.mjs",
-      "size": 5326,
-      "sha256": "29f3b50776aa31104baccbae201ae6af77b57f2e6b955dfd63dd041bbbde9ea3"
+      "size": 5344,
+      "sha256": "25eba8d0a4b2ec59969cca3b187e1afadcfdc1d043c8db658f79544d4704b411"
     },
     {
       "path": "tools/ci/private-temp-probe.mjs",
@@ -888,19 +973,24 @@
       "sha256": "3e0083407b0a5e56b8083dab57dbb928ce3438bc254a3ff021fcb168c7b931cd"
     },
     {
+      "path": "tools/ci/public-evidence.mjs",
+      "size": 2504,
+      "sha256": "d8785250e4b81944474cac256b89b55d66eae15afd47e74e54688b1210c5a1b7"
+    },
+    {
       "path": "tools/ci/README.md",
       "size": 4998,
       "sha256": "11409ae04174821bd1e7f3abcf8d3360cf0f96160e1ccbc44e2aaba4cc9d8f37"
     },
     {
       "path": "tools/ci/release-authorization.test.mjs",
-      "size": 4012,
-      "sha256": "4023a6044d27ca2636c988a995af6312d934608d6f150c6075b8cb484e0cbb54"
+      "size": 4729,
+      "sha256": "dad3fd1dc07067ee1f8a9d8e62dca94f0e99d507a3555e2d756558f8781d1bb6"
     },
     {
       "path": "tools/ci/run.mjs",
-      "size": 9680,
-      "sha256": "51fc7df28448c97c42fd712b953247de1b5679f813a54690025bf170c838df5c"
+      "size": 11208,
+      "sha256": "d97abb77b8f31340e355f21c3a3c4ec0dc57803528a4571f050094b68ed15d1c"
     },
     {
       "path": "tools/ci/Select-PrivateTemp.ps1",

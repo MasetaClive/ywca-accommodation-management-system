@@ -1,3 +1,4 @@
+import {useAsyncState} from './useAsyncState.js';
 import {useBoundedRefresh} from './useBoundedRefresh.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import './EndOfShift.css';
@@ -15,53 +16,55 @@ export default function EndOfShift({ user, apiRequest, currencySymbol }) {
   const [summary, setSummary] = useState(null);
   const [customerReport,setCustomerReport]=useState(null);
   const working = useRef(false);
-  const [error, setError] = useState('');
+  const [error, setErrorState] = useState('');
+  const {asyncState,errorOwner,scope}=useAsyncState(setErrorState);const setError=errorOwner.set;
+  const live=useRef(null);live.current={shiftId};
   const [info, setInfo] = useState('');
   const [busy, setBusy] = useState(false);
   const money = amount => currencySymbol + Number(amount || 0).toFixed(2);
   const loadIndex = useCallback(async () => {
-    const data = await request('/end-of-shift'); setIndex(data);
+    const ticket=asyncState.begin('shift-index');let data;try{data=await request('/end-of-shift');}catch(error){if(ticket.current())throw error;return;}if(!ticket.current())return;setIndex(data);
     setShiftId(previous => previous || String(data.shifts[0]?.id || ''));
   }, [request]);
-  useEffect(() => { Promise.resolve().then(loadIndex).catch(e => setError(e.message)); }, [loadIndex]);
+  useEffect(() => {const owner=errorOwner.capture();Promise.resolve().then(loadIndex).catch(e => {if(scope.active)errorOwner.setIfCurrent(owner,e.message);});}, [loadIndex]);
   useEffect(() => {
-    let cancelled = false;
+    let cancelled = false;const ticket=asyncState.begin('shift-summary',()=>live.current.shiftId),owner=errorOwner.capture();
     Promise.resolve().then(async () => {
-      if (!shiftId) { if (!cancelled) setSummary(null); return; }
-      try { const data = await request('/end-of-shift/shifts/' + shiftId); if (!cancelled) setSummary(data); }
-      catch (e) { if (!cancelled) { setSummary(null); setError(e.message); } }
+      if (!shiftId) { if (!cancelled&&ticket.current()) setSummary(null); return; }
+      try { const data = await request('/end-of-shift/shifts/' + shiftId); if (!cancelled&&ticket.current()) setSummary(data); }
+      catch (e) { if (!cancelled&&ticket.current()) { setSummary(null);errorOwner.setIfCurrent(owner,e.message); } }
     });
     return () => { cancelled = true; };
   }, [shiftId, request]);
-  async function action(path, body = {}) {
-    if (working.current) return;
-    working.current = true;
-    setBusy(true); setError(''); setInfo('');
-    try {
-      const result = await request('/end-of-shift' + path, { method: 'POST', body: JSON.stringify(body) });
+  async function action(path,body={}){
+    if(working.current)return;working.current=true;setBusy(true);setError('');setInfo('');
+    const owner=errorOwner.capture(),selection=shiftId;let saved=false;
+    asyncState.invalidate('shift-summary','shift-index');
+    try{
+      const result=await request('/end-of-shift'+path,{method:'POST',body:JSON.stringify(body)});saved=true;if(!scope.active)return;
+      setInfo(result.journalMessage||(result.preparation?'Batch prepared and payments reserved. No accounting export or submission occurred.':'Action saved and audited.'));
+      asyncState.invalidate('shift-summary','shift-index');await loadIndex();if(!scope.active)return;
+      const id=String(result.shift?.id||selection);
+      if(live.current.shiftId===selection){if(id!==selection)setShiftId(id);else {const ticket=asyncState.begin('shift-summary',()=>live.current.shiftId);const data=await request('/end-of-shift/shifts/'+id);if(ticket.current())setSummary(data);}}
+    }catch(error){if(scope.active){const message=(saved?'Action saved, but refresh failed. Do not submit it again. ':'')+error.message;if(!errorOwner.setIfCurrent(owner,message)&&saved)setInfo(previous=>previous+' '+message);}}
+    finally{working.current=false;if(scope.active)setBusy(false);}
+  }
+
+  async function customerReportAction(id,type){
+    if(working.current)return;working.current=true;setBusy(true);setError('');
+    const ticket=asyncState.begin('customer-report'),owner=errorOwner.capture();
+    try{const data=await request(`/end-of-shift/customer-reports/${id}`+(type?`/download?type=${type}`:''));if(!ticket.current())return;
+      if(type){saveJournalFile(data);setInfo('Customer report downloaded. NOT FOR PASTEL IMPORT. No accounting posting occurred.');}else setCustomerReport(data);
       await loadIndex();
-      const id = result.shift?.id || shiftId;
-      if (id) { setShiftId(String(id)); setSummary(await request('/end-of-shift/shifts/' + id)); }
-      setInfo(result.journalMessage || (result.preparation ? 'Batch prepared and payments reserved. No accounting export or submission occurred.' : 'Action saved and audited.'));
-    } catch (e) { setError(e.message); }
-    finally { working.current = false; setBusy(false); }
+    }catch(error){if(ticket.current())errorOwner.setIfCurrent(owner,error.message);}finally{working.current=false;if(scope.active)setBusy(false);}
   }
-  async function customerReportAction(id,type) {
-    if(working.current) return;
-    working.current=true;setBusy(true);setError('');
-    try {
-      if(type) {saveJournalFile(await request(`/end-of-shift/customer-reports/${id}/download?type=${type}`));setInfo('Customer report downloaded. NOT FOR PASTEL IMPORT. No accounting posting occurred.');}
-      else setCustomerReport(await request(`/end-of-shift/customer-reports/${id}`));
-      await loadIndex();
-    } catch(e) {setError(e.message);} finally {working.current=false;setBusy(false);}
+  async function refresh(background=false){
+    background=background===true;if(working.current)return true;if(!background)setError('');
+    const ticket=asyncState.begin('shift-summary',()=>live.current.shiftId),id=shiftId,owner=errorOwner.capture();
+    try{await loadIndex();if(!ticket.current())return true;if(id){const data=await request('/end-of-shift/shifts/'+id);if(ticket.current())setSummary(data);}return true;}
+    catch(error){if(ticket.current()&&!background)errorOwner.setIfCurrent(owner,error.message);return false;}
   }
-  async function refresh(background=false) {
-    background=background===true;
-    if(working.current)return true;
-    if(!background)setError('');
-    try { await loadIndex(); if (shiftId) setSummary(await request('/end-of-shift/shifts/' + shiftId));return true; }
-    catch (e) { if(!background)setError(e.message);return false; }
-  }
+
   useBoundedRefresh({viewKey:shiftId,read:()=>refresh(true)});
   const active = index.shifts.find(s => !s.ended_at);
   const verified = summary?.payments.filter(p => p.status === 'verified' && !p.voidedAt) || [];
@@ -100,20 +103,27 @@ export default function EndOfShift({ user, apiRequest, currencySymbol }) {
         </div>}
       </>}
     </section>}
-    {user.role==='manager' && <Reconciliation request={request} busy={busy} setBusy={setBusy} working={working} setError={setError} setInfo={setInfo} />}
+    {user.role==='manager' && <Reconciliation request={request} busy={busy} setBusy={setBusy} working={working} errorOwner={errorOwner} setError={setError} setInfo={setInfo} />}
   </div>;
 }
 
-function Reconciliation({request,busy,setBusy,working,setError,setInfo}) {
+function Reconciliation({request,busy,setBusy,working,setError,setInfo,errorOwner}) {
+  const {asyncState,scope}=useAsyncState(setError);
   const [data,setData]=useState(null),[history,setHistory]=useState([]),[reason,setReason]=useState(''),[choices,setChoices]=useState({}),[replacement,setReplacement]=useState({}),[preview,setPreview]=useState(null);
   const load=useCallback(async()=>{
-    const h=await request('/end-of-shift/customer-report-history');setHistory(h.history);
-    try {setData(await request('/end-of-shift/reconciliation'));} catch(e) {setData({unresolved:[],reversals:[],precisionExceptions:[],reports:[],unavailable:e.message});}
+    const ticket=asyncState.begin('reconciliation');
+    const history=await request('/end-of-shift/customer-report-history');if(!ticket.current())return;
+    let details;try{details=await request('/end-of-shift/reconciliation');}catch(error){details={unresolved:[],reversals:[],precisionExceptions:[],reports:[],unavailable:error.message};}
+    if(ticket.current()){setHistory(history.history);setData(details);}
   },[request]);
-  useEffect(()=>{load().catch(e=>setError(e.message));},[load,setError]);
+  useEffect(()=>{const owner=errorOwner.capture();load().catch(error=>{if(scope.active)errorOwner.setIfCurrent(owner,error.message);});},[load,errorOwner]);
   useBoundedRefresh({viewKey:'reconciliation',read:()=>working.current?true:load()});
-  async function run(callback){if(working.current)return;working.current=true;setBusy(true);setError('');try{await callback();await load();}catch(e){setError(e.message);}finally{working.current=false;setBusy(false);}}
-  function approve(p,kind){return run(async()=>{const shiftId=kind==='reversal'?p.shiftId:Number(choices[p.paymentId]||p.candidateShiftIds[0]);const result=await request('/end-of-shift/reconciliation',{method:'POST',body:JSON.stringify({shiftId,paymentIds:[p.paymentId],kind,reason,requestKey:crypto.randomUUID()})});setInfo('Supplementary report REC-'+result.reportId+' approved. Original reports are unchanged.');});}
+  async function run(callback){
+    if(working.current)return;working.current=true;setBusy(true);setError('');const owner=errorOwner.capture();asyncState.invalidate('reconciliation');
+    try{await callback();if(scope.active)await load();}catch(error){if(scope.active)errorOwner.setIfCurrent(owner,error.message);}finally{working.current=false;if(scope.active)setBusy(false);}
+  }
+
+  function approve(p,kind){return run(async()=>{const shiftId=kind==='reversal'?p.shiftId:Number(choices[p.paymentId]||p.candidateShiftIds[0]);const result=await request('/end-of-shift/reconciliation',{method:'POST',body:JSON.stringify({shiftId,paymentIds:[p.paymentId],kind,reason,requestKey:crypto.randomUUID()})});if(scope.active)setInfo('Supplementary report REC-'+result.reportId+' approved. Original reports are unchanged.');});}
   return <>
     <section className="operations-card"><h2>Manager reconciliation review</h2><p>Original reports stay frozen. Approvals create separate supplementary CSVs. Payments outside every legitimate saved shift remain unresolved; no historical shifts are invented.</p>
       <button type="button" disabled={busy} onClick={()=>run(load)}>Refresh reconciliation and download history</button>
@@ -121,8 +131,8 @@ function Reconciliation({request,busy,setBusy,working,setError,setInfo}) {
       <label htmlFor="reconciliation-reason">Approval / attribution reason (required)</label><input id="reconciliation-reason" value={reason} maxLength={500} onChange={e=>setReason(e.target.value)} />
       <h3>Unallocated verified payments</h3>{!data?<p>Loading…</p>:!data.unresolved.length?<p>No unallocated verified payments.</p>:data.unresolved.map(p=><div key={p.paymentId}><p>Payment #{p.paymentId} | Booking #{p.bookingId} | {p.payer} | {p.method} | {p.amount} | Recorded {date(p.paidAt)} | {p.status} | {p.reason}</p><select aria-label={'Original shift for payment '+p.paymentId} value={choices[p.paymentId]||p.candidateShiftIds[0]||''} onChange={e=>setChoices({...choices,[p.paymentId]:e.target.value})}><option value="">No eligible shift</option>{p.candidateShiftIds.map(id=><option key={id} value={id}>Shift #{id}</option>)}</select><button type="button" disabled={busy||reason.trim().length<5||p.candidateShiftIds.length!==1} onClick={()=>approve(p,'allocation')}>Approve supplementary allocation</button></div>)}
       <h3>Reported payment reversals</h3>{data?.reversals.length?data.reversals.map(p=><div key={p.paymentId}><p>Payment #{p.paymentId} | Original shift #{p.shiftId} | {p.originalReference} | Reverse original amount {p.amount}</p><button type="button" disabled={busy||reason.trim().length<5} onClick={()=>approve(p,'reversal')}>Approve explicit reversal correction</button></div>):<p>No unresolved reported reversals.</p>}
-      <h3>Historical precision exceptions</h3>{data?.precisionExceptions.length?data.precisionExceptions.map(p=><p key={p.paymentId}>Payment #{p.paymentId} | Booking #{p.bookingId} | {p.amount}: {p.reason}. Manager must use the existing audited payment-void workflow, then record and verify a separately authorized correct replacement payment. Do not round or edit this record. {p.voidedAt&&<><input aria-label={'Replacement payment for '+p.paymentId} inputMode="numeric" value={replacement[p.paymentId]||''} onChange={e=>setReplacement({...replacement,[p.paymentId]:e.target.value})}/><button type="button" disabled={busy||reason.trim().length<5||!replacement[p.paymentId]} onClick={()=>run(async()=>{await request('/end-of-shift/precision-corrections',{method:'POST',body:JSON.stringify({paymentId:p.paymentId,replacementPaymentId:Number(replacement[p.paymentId]),reason})});setInfo('Precision correction linkage recorded; original payment and void evidence retained.');})}>Record reviewed replacement linkage</button></>}</p>):<p>No unallocated precision exceptions detected.</p>}
-      <h3>Supplementary reports</h3>{preview&&<div><h4>{preview.reference} preview</h4><p>Original shift #{preview.shiftId} | {preview.reason} | Individual total {preview.totals?.individual} | Company total {preview.totals?.company}</p>{preview.entries.map(e=><p key={e.paymentId}>Payment #{e.paymentId} | Booking #{e.bookingId} | {e.type} | {e.direction===1?'Allocation':'Reversal'} | {e.amount} | {e.guest.join(' | ')}</p>)}</div>}{data?.reports.length?data.reports.map(r=><p key={r.id}>REC-{r.id} | Original shift #{r.shift_id} | Approved {date(r.approved_at)} | {r.reason} <button type="button" disabled={busy} onClick={()=>run(async()=>setPreview(await request('/end-of-shift/reconciliation/'+r.id)))}>Preview supplement</button> <button type="button" disabled={busy} onClick={()=>run(async()=>{saveJournalFile(await request('/end-of-shift/reconciliation/'+r.id+'/download'));setInfo('Supplementary customer CSV released — NOT FOR PASTEL IMPORT. No accounting posting occurred.');})}>Download supplementary CSV</button></p>):<p>No supplementary reports approved.</p>}
+      <h3>Historical precision exceptions</h3>{data?.precisionExceptions.length?data.precisionExceptions.map(p=><p key={p.paymentId}>Payment #{p.paymentId} | Booking #{p.bookingId} | {p.amount}: {p.reason}. Manager must use the existing audited payment-void workflow, then record and verify a separately authorized correct replacement payment. Do not round or edit this record. {p.voidedAt&&<><input aria-label={'Replacement payment for '+p.paymentId} inputMode="numeric" value={replacement[p.paymentId]||''} onChange={e=>setReplacement({...replacement,[p.paymentId]:e.target.value})}/><button type="button" disabled={busy||reason.trim().length<5||!replacement[p.paymentId]} onClick={()=>run(async()=>{await request('/end-of-shift/precision-corrections',{method:'POST',body:JSON.stringify({paymentId:p.paymentId,replacementPaymentId:Number(replacement[p.paymentId]),reason})});if(scope.active)setInfo('Precision correction linkage recorded; original payment and void evidence retained.');})}>Record reviewed replacement linkage</button></>}</p>):<p>No unallocated precision exceptions detected.</p>}
+      <h3>Supplementary reports</h3>{preview&&<div><h4>{preview.reference} preview</h4><p>Original shift #{preview.shiftId} | {preview.reason} | Individual total {preview.totals?.individual} | Company total {preview.totals?.company}</p>{preview.entries.map(e=><p key={e.paymentId}>Payment #{e.paymentId} | Booking #{e.bookingId} | {e.type} | {e.direction===1?'Allocation':'Reversal'} | {e.amount} | {e.guest.join(' | ')}</p>)}</div>}{data?.reports.length?data.reports.map(r=><p key={r.id}>REC-{r.id} | Original shift #{r.shift_id} | Approved {date(r.approved_at)} | {r.reason} <button type="button" disabled={busy} onClick={()=>run(async()=>{const data=await request('/end-of-shift/reconciliation/'+r.id);if(scope.active)setPreview(data);})}>Preview supplement</button> <button type="button" disabled={busy} onClick={()=>run(async()=>{const file=await request('/end-of-shift/reconciliation/'+r.id+'/download');if(!scope.active)return;saveJournalFile(file);setInfo('Supplementary customer CSV released — NOT FOR PASTEL IMPORT. No accounting posting occurred.');})}>Download supplementary CSV</button></p>):<p>No supplementary reports approved.</p>}
     </section>
     <section className="operations-card"><h2>Customer-report download history</h2><p>These server release events do not prove that the browser saved a file.</p>{history.length?history.map(h=><p key={h.id}>{h.action==='download-customer-reconciliation'?'Supplementary REC-'+h.entity_id:'Original'} | Shift #{h.shiftId||h.entity_id} | {h.reportType||'both'} | {h.staffName||'Staff #'+h.actor_user_id} | {date(h.created_at)}</p>):<p>No customer-report download events.</p>}</section>
   </>;

@@ -75,8 +75,26 @@ jobs:
           $paths=@("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe","$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe")
           if(-not ($paths | Where-Object {Test-Path -LiteralPath $_})){throw 'Microsoft Edge channel required by qualified browser suites'}
       - name: Requalify exact release source using only synthetic data
+        id: qualification
         run: node tools/ci/run.mjs --suite all --install
+      - name: Retain allowlisted qualification diagnostics
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: release-qualification-${{ inputs.commit }}
+          path: |
+            evidence/ci/public/qualification.json
+            evidence/ci/public/browser-base.json
+            evidence/ci/public/browser-barcodes.json
+            evidence/ci/public/browser-manual.json
+            evidence/ci/public/browser-business-browser.json
+            evidence/ci/public/browser-redesign.json
+            evidence/ci/public/browser-final-repairs.json
+            evidence/ci/public/browser-lan.json
+          if-no-files-found: error
+          retention-days: 14
       - name: Build approved offline package (no deployment)
+        if: ${{ success() && steps.qualification.outcome == 'success' }}
         env:
           RELEASE_VERSION: ${{ inputs.version }}
           RELEASE_COMMIT: ${{ inputs.commit }}

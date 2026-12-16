@@ -58,7 +58,16 @@ test('release workflow validates inline inputs before checkout and authorizes ch
   const edge = steps.findIndex(step => step.startsWith('name: Verify Microsoft Edge channel'));
   const qualify = steps.findIndex(step => step.includes('run.mjs --suite all --install'));
   const build = steps.findIndex(step => step.includes('tools/release/package.mjs'));
-  const upload = steps.findIndex(step => step.includes('actions/upload-artifact@'));
-  assert.ok(edge > 3 && qualify > edge && build > qualify && upload > build);
+  const diagnostics = steps.findIndex(step => step.startsWith('name: Retain allowlisted qualification diagnostics'));
+  const upload = steps.findIndex(step => step.startsWith('name: Retain verified offline release artifacts'));
+  assert.ok(edge > 3 && qualify > edge && diagnostics > qualify && build > diagnostics && upload > build);
+  assert.match(steps[diagnostics], /if: always\(\)/);
+  assert.match(steps[diagnostics], /uses: actions\/upload-artifact@/);
+  assert.match(steps[diagnostics], /evidence\/ci\/public\/qualification\.json/);
+  assert.doesNotMatch(steps[diagnostics], /artifacts\/release/);
+  assert.match(steps[build], /success\(\).*steps\.qualification\.outcome == 'success'/);
+  assert.match(steps[upload], /uses: actions\/upload-artifact@/);
+  assert.match(steps[upload], /path: artifacts\/release\/\*/);
+  assert.doesNotMatch(steps[upload], /if: always\(\)/);
   assert.equal(steps[edge].trim(), quality.split(/^      - /m).find(step => step.startsWith('name: Verify Microsoft Edge channel')).trim());
 });

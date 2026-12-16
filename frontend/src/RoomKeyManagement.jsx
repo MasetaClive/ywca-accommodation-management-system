@@ -1,3 +1,4 @@
+import {useAsyncState} from './useAsyncState.js';
 import { createPortal } from 'react-dom';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import JsBarcode from 'jsbarcode';
@@ -21,44 +22,48 @@ export default function RoomKeyManagement({ apiRequest }) {
   const [rooms, setRooms] = useState([]), [roomId, setRoomId] = useState('');
   const [events, setEvents] = useState([]);
   const [history, setHistory] = useState([]), [reason, setReason] = useState('');
-  const [error, setError] = useState(''), [info, setInfo] = useState('');
+  const [error, setErrorState] = useState(''), [info, setInfo] = useState('');
   const [busy, setBusy] = useState(false), [printing, setPrinting] = useState(null);
   const working = useRef(false);
+  const {asyncState,errorOwner,scope}=useAsyncState(setErrorState);const setError=errorOwner.set;
+  const live=useRef(null);live.current={roomId,printing};
   const room = rooms.find(r => String(r.id) === roomId);
   const load = useCallback(async () => {
-    const data = await request('/admin/room-key-barcodes');
+    const ticket=asyncState.begin('key-index');let data;try{data=await request('/admin/room-key-barcodes');}catch(error){if(ticket.current())throw error;return;}if(!ticket.current())return;
     setRooms(data.rooms); setRoomId(previous => previous || String(data.rooms[0]?.id || ''));
   }, [request]);
-  useEffect(() => { Promise.resolve().then(load).catch(e => setError(e.message)); }, [load]);
+  useEffect(() => {const owner=errorOwner.capture();Promise.resolve().then(load).catch(e=>{if(scope.active)errorOwner.setIfCurrent(owner,e.message);});},[load]);
   useEffect(() => {
-    let cancelled = false;
+    let cancelled = false;const ticket=asyncState.begin('key-history',()=>live.current.roomId),owner=errorOwner.capture();setHistory([]);setEvents([]);
     if (roomId) request(`/admin/room-key-barcodes/${roomId}/history`).then(data => {
-      if (!cancelled) { setHistory(data.history); setEvents(data.events || []); }
-    }).catch(e => { if (!cancelled) setError(e.message); });
+      if (!cancelled&&ticket.current()) { setHistory(data.history); setEvents(data.events || []); }
+    }).catch(e => { if (!cancelled&&ticket.current())errorOwner.setIfCurrent(owner,e.message); });
     return () => { cancelled = true; };
   }, [request, roomId, rooms]);
   async function assign(revoke = false) {
     if (working.current || !room) return;
     working.current = true; setBusy(true); setError(''); setInfo('');
+    const owner=errorOwner.capture();let saved=false;asyncState.invalidate('key-history','key-index');
     try {
       await request(`/admin/room-key-barcodes/${room.id}${revoke ? '/revoke' : ''}`, {
         method: 'POST', body: JSON.stringify({ reason }),
       });
-      setReason(''); await load();
+      saved=true;if(!scope.active)return;asyncState.invalidate('key-history','key-index');setInfo(revoke?'Key revoked.':'Key assigned. Print and attach the current label to the room key.');setReason('');await load();
       setInfo(revoke ? 'Key revoked.' : 'Key assigned. Print and attach the current label to the room key.');
-    } catch (e) { setError(e.message); }
-    finally { working.current = false; setBusy(false); }
+    } catch (e) {if(scope.active)errorOwner.setIfCurrent(owner,(saved?'Key operation saved, but refresh failed. Do not submit again. ':'')+e.message);}
+    finally { working.current = false;if(scope.active)setBusy(false); }
   }
   async function printLabel() {
     if (working.current || !printing) return;
     working.current = true; setBusy(true); setError('');
+    const owner=errorOwner.capture(),ticket=asyncState.begin('key-print',()=>live.current.printing?.keyId);
     try {
       await request(`/admin/room-key-barcodes/${printing.id}/print`, {method:'POST',body:JSON.stringify({keyId:printing.keyId})});
-      window.print();
+      if(!ticket.current())return;window.print();
       setInfo('Print requested for the current label. Confirm the physical output before issuing the key.');
       await load();
-    } catch(e) { setError(e.message); }
-    finally { working.current=false; setBusy(false); }
+    } catch(e) {if(ticket.current())errorOwner.setIfCurrent(owner,e.message);}
+    finally { working.current=false;if(scope.active)setBusy(false); }
   }
   return <section className="card room-key-management">
     <h3>Room Barcode Management</h3><p>Manager controls. Replacement immediately revokes the previous key barcode.</p>
