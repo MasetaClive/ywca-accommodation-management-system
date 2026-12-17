@@ -22,6 +22,7 @@
 !/business-audit/related-edges.test.mjs
 !/docs/production/ASYNC_STATE_INVENTORY.md
 !/docs/production/RELEASE_QUALIFICATION_DIAGNOSTICS.md
+!/docs/production/THERMAL_RECEIPT_PRINTING.md
 !/final-functional-repairs/async-state.spec.mjs
 !/final-functional-repairs/playwright.config.mjs
 !/final-functional-repairs/qualification.spec.mjs
@@ -29,6 +30,7 @@
 !/final-functional-repairs/review-check.mjs
 !/final-functional-repairs/run.mjs
 !/final-functional-repairs/stop-synthetic-review.ps1
+!/final-functional-repairs/thermal.spec.mjs
 !/frontend/backend/maintenance/Initialize-Fresh.ps1
 !/frontend/backend/maintenance/Prepare-CredentialRotation.ps1
 !/frontend/backend/maintenance/Prepare-EvidenceArchive.ps1
@@ -155,6 +157,7 @@
 !/frontend/src/main.jsx
 !/frontend/src/modalFocus.js
 !/frontend/src/print.css
+!/frontend/src/receiptPaper.js
 !/frontend/src/refreshLoop.js
 !/frontend/src/requestScope.js
 !/frontend/src/roomKeyScan.js
@@ -176,6 +179,7 @@
 !/frontend/tests/login-payload.test.mjs
 !/frontend/tests/login-readiness.test.mjs
 !/frontend/tests/read-error-ownership.test.mjs
+!/frontend/tests/receiptPaper.test.mjs
 !/frontend/tests/room-key-scanning.test.mjs
 !/frontend/tests/staff-validation.test.mjs
 !/frontend/vite.config.js

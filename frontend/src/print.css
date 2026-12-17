@@ -14,3 +14,40 @@
  .receipt-print-overlay:not([data-print-authorized="true"]),.receipt-print-overlay:not([data-print-authorized="true"]) * {display:none!important;visibility:hidden!important;}
  body:has(.receipt-print-overlay:not([data-print-authorized="true"])) .receipt-print-warning {display:block!important;visibility:visible!important;position:absolute;top:0;left:0;color:#000;background:#fff;}
 }
+
+/* Thermal uses the same revalidated receipt, with driver-controlled roll length. */
+.receipt-print-actions { flex-wrap: wrap; align-items: center; }
+.receipt-printer-help { flex-basis: 100%; text-align: center; font-size: 0.85rem; }
+.receipt-print-overlay[data-paper-format="thermal-58"] { --receipt-width: 54mm; }
+.receipt-print-overlay[data-paper-format="thermal-80"] { --receipt-width: 76mm; }
+.receipt-print-overlay[data-paper-format^="thermal-"] .receipt-paper {
+  box-sizing: border-box; width: var(--receipt-width); max-width: 100%; margin: 0 auto;
+  padding: 0; color: #000; background: #fff; font-size: 10pt; line-height: 1.3;
+  overflow-wrap: anywhere; word-break: normal;
+}
+.receipt-print-overlay[data-paper-format^="thermal-"] .receipt-paper * { min-width: 0; max-width: 100%; color: #000; overflow-wrap: anywhere; }
+.receipt-print-overlay[data-paper-format^="thermal-"] .receipt-brand h2 { font-size: 14pt; }
+.receipt-print-overlay[data-paper-format^="thermal-"] .receipt-section h3 { font-size: 11pt; border-color: #000; }
+.receipt-print-overlay[data-paper-format^="thermal-"] .receipt-section { margin-bottom: 3mm; }
+.receipt-print-overlay[data-paper-format^="thermal-"] .receipt-header { margin-bottom: 3mm; padding-bottom: 2mm; }
+.receipt-print-overlay[data-paper-format^="thermal-"] .receipt-footer { margin-top: 3mm; padding-top: 2mm; border-color: #000; }
+.receipt-print-overlay[data-paper-format^="thermal-"] .receipt-small { font-size: 9pt; }
+.receipt-print-overlay[data-paper-format^="thermal-"] .pending-print,
+.receipt-print-overlay[data-paper-format^="thermal-"] .receipt-voided { background: #fff; color: #000; border: 2px solid #000; }
+@media print {
+  body:has(.receipt-print-overlay[data-paper-format^="thermal-"]),
+  body:has(.receipt-print-overlay[data-paper-format^="thermal-"]) #root,
+  body:has(.receipt-print-overlay[data-paper-format^="thermal-"]) .app-container {
+    display: block !important; position: static !important; margin: 0 !important; padding: 0 !important;
+    width: auto !important; height: auto !important; min-height: 0 !important; min-width: 0 !important;
+  }
+  body:has(.receipt-print-overlay[data-paper-format^="thermal-"]) .app-container > :not(.receipt-print-overlay):not(.receipt-print-warning) { display: none !important; }
+  .receipt-print-overlay[data-paper-format^="thermal-"] {
+    position: static !important; width: var(--receipt-width); max-width: 100%; height: auto;
+    min-height: 0; padding: 0; margin: 0; overflow: visible; background: #fff;
+  }
+  .receipt-print-overlay[data-paper-format^="thermal-"] .receipt-print-content { width: 100%; max-width: 100%; margin: 0; }
+  .receipt-print-overlay[data-paper-format^="thermal-"] .receipt-paper { page-break-after: auto; break-after: auto; border-radius: 0; box-shadow: none; }
+  .receipt-print-overlay[data-paper-format^="thermal-"] h2,
+  .receipt-print-overlay[data-paper-format^="thermal-"] h3 { break-after: avoid; }
+}

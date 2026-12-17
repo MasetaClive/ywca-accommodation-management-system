@@ -10,7 +10,7 @@ export function failureDiagnostics(text,{exitCode=null,errorCode=null}={}){text=
 // Only reviewed static identities and public repository references leave the runner.
 import fs from 'node:fs';
 const catalog=JSON.parse(fs.readFileSync(new URL('./browser-test-catalog.json',import.meta.url),'utf8'));
-const approvedFiles=new Set(['frontend/e2e/workflows.spec.mjs','frontend/e2e/barcodes.spec.mjs','manual-acceptance-repairs/manual.spec.mjs','business-audit/browser-notes.spec.mjs','ui-redesign/ui.spec.mjs','final-functional-repairs/repairs.spec.mjs','final-functional-repairs/qualification.spec.mjs','final-functional-repairs/async-state.spec.mjs','lan-readiness-repairs/lan.spec.mjs']);
+const approvedFiles=new Set(['frontend/e2e/workflows.spec.mjs','frontend/e2e/barcodes.spec.mjs','manual-acceptance-repairs/manual.spec.mjs','business-audit/browser-notes.spec.mjs','ui-redesign/ui.spec.mjs','final-functional-repairs/repairs.spec.mjs','final-functional-repairs/qualification.spec.mjs','final-functional-repairs/async-state.spec.mjs','final-functional-repairs/thermal.spec.mjs','lan-readiness-repairs/lan.spec.mjs']);
 const identities=new Map(),ids=new Set();
 for(const item of catalog.tests){if(!/^YWCA-[A-Z]+-\d{3}$/.test(item.id)||ids.has(item.id)||!approvedFiles.has(item.source?.file)||!Number.isInteger(item.source.line)||item.source.line<1||!/^[a-f0-9]{64}$/.test(item.titleSha256))throw Error('Synthetic diagnostic catalog is invalid');ids.add(item.id);const key=item.source.file.split('/').at(-1)+'\0'+item.titleSha256;if(identities.has(key))throw Error('Synthetic diagnostic identity is ambiguous');identities.set(key,item);}
 export function playwrightCategory(error,status){
@@ -26,6 +26,13 @@ export function playwrightCategory(error,status){
  if(expectation||code==='ERR_ASSERTION')return 'assertion mismatch';
  if(/hook|fixture/i.test(text))return 'fixture';return 'unknown';
 }
+function approvedFailureSource(error,file){
+ if(!file)return null;
+ const line=error?.location?.line,location=String(error?.location?.file||'').replaceAll('\\','/');
+ if((location===file||location.endsWith('/'+file))&&Number.isInteger(line)&&line>0&&line<=100000)return {file,line};
+ const escaped=file.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),match=String(error?.stack||'').replaceAll('\\','/').match(new RegExp('(?:^|/)'+escaped+':(\\d+):\\d+'));
+ const sourceLine=Number(match?.[1]);return Number.isInteger(sourceLine)&&sourceLine>0&&sourceLine<=100000?{file,line:sourceLine}:null;
+}
 export function playwrightDiagnostics(report,{exitCode=null,errorCode=null,status='FAIL'}={}){
  const totals={total:0,passed:0,failed:0,flaky:0,skipped:0},categories=new Map(),safeCodes=new Set(),tests=[];let unregisteredTests=0;
  function visit(suite){
@@ -39,7 +46,7 @@ export function playwrightDiagnostics(report,{exitCode=null,errorCode=null,statu
    const errors=failures.flatMap(r=>r.errors||[]),category=failed?playwrightCategory(errors[0],failures[0]?.status):null;
    if(failed)categories.set(category,(categories.get(category)||0)+1);for(const error of errors)if(codes.has(error.code))safeCodes.add(error.code);
    const duration=results.reduce((n,r)=>n+(Number.isFinite(r.duration)&&r.duration>=0&&r.duration<=1200000?r.duration:0),0);
-   if(tests.length<256)tests.push({id:known?.id||'UNREGISTERED',source:known?{...known.source}:null,status:skipped?'skipped':failed?'failed':flaky?'flaky':'passed',category,durationMs:Math.round(duration)});
+   if(tests.length<256)tests.push({id:known?.id||'UNREGISTERED',source:known?{...known.source}:null,status:skipped?'skipped':failed?'failed':flaky?'flaky':'passed',category,failureSource:failed&&known?approvedFailureSource(errors[0],known.source.file):null,durationMs:Math.round(duration)});
   }
   for(const child of suite?.suites||[])visit(child);
  }
