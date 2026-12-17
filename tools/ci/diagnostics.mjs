@@ -10,7 +10,7 @@ export function failureDiagnostics(text,{exitCode=null,errorCode=null}={}){text=
 // Only reviewed static identities and public repository references leave the runner.
 import fs from 'node:fs';
 const catalog=JSON.parse(fs.readFileSync(new URL('./browser-test-catalog.json',import.meta.url),'utf8'));
-const approvedFiles=new Set(['frontend/e2e/workflows.spec.mjs','frontend/e2e/barcodes.spec.mjs','manual-acceptance-repairs/manual.spec.mjs','business-audit/browser-notes.spec.mjs','ui-redesign/ui.spec.mjs','final-functional-repairs/repairs.spec.mjs','final-functional-repairs/qualification.spec.mjs','final-functional-repairs/async-state.spec.mjs','lan-readiness-repairs/lan.spec.mjs']);
+const approvedFiles=new Set(['frontend/e2e/workflows.spec.mjs','frontend/e2e/barcodes.spec.mjs','manual-acceptance-repairs/manual.spec.mjs','business-audit/browser-notes.spec.mjs','ui-redesign/ui.spec.mjs','final-functional-repairs/repairs.spec.mjs','final-functional-repairs/qualification.spec.mjs','final-functional-repairs/async-state.spec.mjs','final-functional-repairs/thermal.spec.mjs','lan-readiness-repairs/lan.spec.mjs']);
 const identities=new Map(),ids=new Set();
 for(const item of catalog.tests){if(!/^YWCA-[A-Z]+-\d{3}$/.test(item.id)||ids.has(item.id)||!approvedFiles.has(item.source?.file)||!Number.isInteger(item.source.line)||item.source.line<1||!/^[a-f0-9]{64}$/.test(item.titleSha256))throw Error('Synthetic diagnostic catalog is invalid');ids.add(item.id);const key=item.source.file.split('/').at(-1)+'\0'+item.titleSha256;if(identities.has(key))throw Error('Synthetic diagnostic identity is ambiguous');identities.set(key,item);}
 export function playwrightCategory(error,status){

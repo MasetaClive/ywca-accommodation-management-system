@@ -1,0 +1,9 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {preferredThermalPaper,rememberThermalPaper,receiptPageRule,THERMAL_PREFERENCE_KEY} from '../src/receiptPaper.js';
+test('thermal preference defaults safely and ignores obsolete or malicious values',()=>{for(const value of [null,'a4','58','thermal-99','@page{size:999mm}'])assert.equal(preferredThermalPaper({getItem:()=>value}),'thermal-80');});
+test('both supported thermal formats are restored',()=>{for(const value of ['thermal-58','thermal-80'])assert.equal(preferredThermalPaper({getItem:key=>{assert.equal(key,THERMAL_PREFERENCE_KEY);return value;}}),value);});
+test('thermal preference round trip stores only paper format',()=>{const values=new Map(),storage={getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value)};assert.equal(rememberThermalPaper(storage,'thermal-58'),true);assert.equal(preferredThermalPaper(storage),'thermal-58');assert.deepEqual([...values],[[THERMAL_PREFERENCE_KEY,'thermal-58']]);});
+test('invalid paper preferences never write browser storage',()=>{assert.equal(rememberThermalPaper({setItem:()=>assert.fail('Unexpected storage write')},'a4'),false);});
+test('unavailable or blocked browser storage does not prevent receipt printing',()=>{const storage={getItem(){throw Error('Blocked');},setItem(){throw Error('Quota');}};assert.equal(preferredThermalPaper(storage),'thermal-80');assert.equal(rememberThermalPaper(storage,'thermal-58'),false);assert.equal(preferredThermalPaper(),'thermal-80');assert.equal(rememberThermalPaper(undefined,'thermal-58'),false);});
+test('paper CSS uses A4 or valid driver-controlled roll pages without invented automatic heights',()=>{assert.equal(receiptPageRule('a4'),'@page { size: A4; }');for(const format of ['thermal-58','thermal-80'])assert.equal(receiptPageRule(format),'@page { size: auto; margin: 2mm; }');assert.equal(receiptPageRule('untrusted-css'),'@page { size: A4; }');});

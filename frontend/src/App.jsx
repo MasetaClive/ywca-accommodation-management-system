@@ -1,3 +1,4 @@
+import {preferredThermalPaper,rememberThermalPaper,receiptPageRule} from './receiptPaper.js';
 import {createAsyncState,paymentAttemptFor,finishPaymentAttempt} from './asyncState.js';
 import {createErrorOwnership} from './errorOwnership.js';
 import {useBoundedRefresh} from './useBoundedRefresh.js';
@@ -139,6 +140,8 @@ function Application({invalidateSession}) {
   const [receiptLookup, setReceiptLookup] = useState("");
   const receiptLookupOwner=useRef(receiptLookup);
   const [receiptPrintView, setReceiptPrintView] = useState(null);
+  const [thermalPaper,setThermalPaper]=useState(()=>preferredThermalPaper());
+  const [receiptPaper,setReceiptPaper]=useState('a4');
   const [adminSummary, setAdminSummary] = useState(null);
   const [financialReport, setFinancialReport] = useState(null);
   const [reportFilters, setReportFilters] = useState({ from: "", to: "", groupBy: "day" });
@@ -549,14 +552,14 @@ function Application({invalidateSession}) {
     setReceiptPrintView(data);
   }
   function closePrintView(){receiptRequests.current.sequence++;setReceiptPrintView(null);}
-  async function printCurrentReceipt(){
+  async function printCurrentReceipt(format='a4'){
     if(printSubmitting.current||!receiptPrintView)return;
     printSubmitting.current=true;setPrintingReceipt(true);
     const owner=errorOwner.capture(),request=readTicket('receipt-print');
     const sequence=++receiptRequests.current.sequence;
     try {const data=await freshDocument(receiptPrintView);if(sequence!==receiptRequests.current.sequence||!sessionRequests.current.active)throw staleRequest();
       if(data.kind!=='acknowledgment'&&data.receipt.paymentStatus!=='verified'&&!data.receipt.voidedAt)throw new Error('This payment no longer has a printable verified receipt.');
-      flushSync(()=>setReceiptPrintView(data));const overlay=receiptOverlay.current;if(!overlay)throw staleRequest();
+      flushSync(()=>{setReceiptPrintView(data);setReceiptPaper(format==='thermal-58'||format==='thermal-80'?format:'a4');});const overlay=receiptOverlay.current;if(!overlay)throw staleRequest();
       overlay.setAttribute('data-print-authorized','true');
       try {window.print();}finally{overlay.removeAttribute('data-print-authorized');}
     }catch(error){if(request.current()&&sequence===receiptRequests.current.sequence){setReceiptPrintView(null);if(error.name!=='AbortError')errorOwner.setIfCurrent(owner,'Printing stopped: current payment status could not be confirmed. '+error.message);}}
@@ -2695,7 +2698,8 @@ function Application({invalidateSession}) {
       {receiptPrintView && <p className="receipt-print-warning">Use the application Print action to validate current payment status before printing.</p>}
       {/* RECEIPT PRINT VIEW */}
       {receiptPrintView && (
-        <div className="receipt-print-overlay" ref={receiptOverlay} data-form-modal tabIndex={-1} role="dialog" aria-modal="true" aria-label="Receipt preview">
+        <div className="receipt-print-overlay" ref={receiptOverlay} data-form-modal tabIndex={-1} role="dialog" aria-modal="true" aria-label="Receipt preview" data-paper-format={receiptPaper}>
+          <style media="print">{receiptPageRule(receiptPaper)}</style>
           <div className="receipt-print-content">
             <div className="receipt-paper">
               <div className="receipt-header">
@@ -2755,7 +2759,14 @@ function Application({invalidateSession}) {
 
             <div className="receipt-print-actions">
               <button type="button" className="btn btn-secondary" onClick={closePrintView}>Close</button>
-              <button type="button" className="btn btn-primary" disabled={printingReceipt} onClick={printCurrentReceipt}> Print {receiptPrintView.kind === "acknowledgment" ? "Acknowledgment" : "Receipt"}</button>
+              <label htmlFor="receipt-thermal-paper">Thermal paper
+                <select id="receipt-thermal-paper" disabled={printingReceipt} value={thermalPaper} onChange={event=>{const value=event.target.value;setThermalPaper(value);setReceiptPaper(value);rememberThermalPaper(undefined,value);}}>
+                  <option value="thermal-58">58 mm</option><option value="thermal-80">80 mm</option>
+                </select>
+              </label>
+              <button type="button" className="btn btn-primary" disabled={printingReceipt} onClick={()=>printCurrentReceipt(thermalPaper)}>Print Thermal</button>
+              <button type="button" className="btn btn-primary" disabled={printingReceipt} onClick={()=>printCurrentReceipt('a4')}>Print A4</button>
+              <p className="receipt-printer-help">Select the matching paper size in your Windows printer driver. For thermal paper use 100% scale and turn off browser headers and footers. Printing uses this workstation's printer.</p>
             </div>
           </div>
         </div>
