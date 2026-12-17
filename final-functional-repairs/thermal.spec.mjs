@@ -24,8 +24,10 @@ test('T01 thermal and A4 reprints preserve financial state, wrap long content an
    // Test the actual print layout inside the authorized print window, not just screen preview.
    await page.evaluate(()=>document.querySelector('.receipt-print-overlay').setAttribute('data-print-authorized','true'));
    await page.emulateMedia({media:'print'});
-   const layout=await dialog.locator('.receipt-paper').evaluate(el=>({width:el.getBoundingClientRect().width,overflow:el.scrollWidth>el.clientWidth+1,breakAfter:getComputedStyle(el).breakAfter,position:getComputedStyle(el.closest('.receipt-print-overlay')).position}));
+   const layout=await dialog.locator('.receipt-paper').evaluate(el=>({width:el.getBoundingClientRect().width,height:el.getBoundingClientRect().height,overflow:el.scrollWidth>el.clientWidth+1,breakAfter:getComputedStyle(el).breakAfter,position:getComputedStyle(el.closest('.receipt-print-overlay')).position}));
    expect(await page.evaluate(()=>getComputedStyle(document.body).minWidth)).toBe('0px');expect(layout.width).toBeCloseTo((format==='thermal-58'?54:76)*96/25.4,0);expect(layout.overflow).toBe(false);expect(layout.breakAfter).toBe('auto');expect(layout.position).toBe('static');await expect(page.locator('.app-main')).not.toBeVisible();
+   const pdf=await page.pdf({width:format==='thermal-58'?'58mm':'80mm',height:Math.ceil(layout.height+18)+'px',printBackground:false,displayHeaderFooter:false});
+   expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(1);
    await page.emulateMedia({media:null});await page.evaluate(()=>document.querySelector('.receipt-print-overlay').removeAttribute('data-print-authorized'));
   }
  }

@@ -84,8 +84,8 @@
     },
     {
       "path": "docs/production/THERMAL_RECEIPT_PRINTING.md",
-      "size": 2554,
-      "sha256": "06eb033a308b85730bc03c351a6890758d42b4526524f746f78f690f808d3303"
+      "size": 2840,
+      "sha256": "ab0141922816bdbe738c19183a7cc64ad6f4705989b8c0a5fa19a71f0508301c"
     },
     {
       "path": "final-functional-repairs/async-state.spec.mjs",
@@ -124,8 +124,8 @@
     },
     {
       "path": "final-functional-repairs/thermal.spec.mjs",
-      "size": 8398,
-      "sha256": "05d22222b0ec7dc4379fe33b211b0497218b2a7ccfae7430a4c42c59705aa354"
+      "size": 8682,
+      "sha256": "daabbdd098879f6d1582a343345e064676ebe44dec7316197af8315b0499a7d1"
     },
     {
       "path": "frontend/backend/maintenance/activate-customer-reconciliation.mjs",
@@ -624,13 +624,13 @@
     },
     {
       "path": "frontend/package-lock.json",
-      "size": 92158,
-      "sha256": "1d024f55c05350b27750ed7c2f3a3e37be4b308a95c35562b181595cd394ec9f"
+      "size": 92011,
+      "sha256": "d1a85305d5dafdd9db231154f52abb8b95ff2456113a4da019e6f78419197c41"
     },
     {
       "path": "frontend/package.json",
       "size": 1078,
-      "sha256": "8807eb089e1e6bdfb7f6e6cd4c666ae0bae37835cb41e4ff466715c73b2b76ae"
+      "sha256": "2b4272879b8363b1de10ce02007ca87a9ed060a04e7a791d1c9378a148d6af69"
     },
     {
       "path": "frontend/playwright.barcode.config.mjs",
@@ -894,8 +894,8 @@
     },
     {
       "path": "lan-readiness-repairs/lan.spec.mjs",
-      "size": 14945,
-      "sha256": "454ae5ce18bf760db6e7d5d13153db3eb52bfb9487be42cba09e4bbd54ccb86f"
+      "size": 14940,
+      "sha256": "86739520278941976167128e942bf1dab6941ec43ad880f3ff1b0b24843dcbcd"
     },
     {
       "path": "lan-readiness-repairs/playwright.config.mjs",
@@ -950,7 +950,7 @@
     {
       "path": "tools/ci/browser-test-catalog.json",
       "size": 15681,
-      "sha256": "b3ac63822a44d5060b8d4326a2022db9b5c03a52aa7a5d5ca363af546fe339b5"
+      "sha256": "9619d15492c32f1d43a2d0c8b845a8a42e625b0d36eb1f46da9121d31828c462"
     },
     {
       "path": "tools/ci/diagnostics.mjs",

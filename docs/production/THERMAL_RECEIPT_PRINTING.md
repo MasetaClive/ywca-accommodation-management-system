@@ -10,4 +10,4 @@ Both buttons re-fetch the current authorized document before invoking standard b
 
 Close/Back in the browser print dialog cancels the physical print. The application cannot detect paper output, cancellation, cutter behavior or printer success through standard browser printing. No claim of physical printer compatibility is made from automated layout checks. Before reception rollout, test both roll widths on actual Windows drivers/printers, long names/references, verified receipts, pending acknowledgments, voided reprints, cancellation and A4.
 
-No database migration, backend change, dependency upgrade, NSIS change or operational deployment is included.
+No database migration, backend change, NSIS change or operational deployment is included. Mandatory CI found the existing Vite 8.1.6 affected by [GHSA-p4f5-76q4-ffq7](https://github.com/advisories/GHSA-p4f5-76q4-ffq7). The minimum patched Vite 8.1.7 and its associated Rolldown dependency branch are updated to unblock the unchanged zero-vulnerability gate; unrelated dependencies are unchanged.
