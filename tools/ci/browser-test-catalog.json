@@ -494,7 +494,7 @@
       "id": "YWCA-THERMAL-001",
       "source": {
         "file": "final-functional-repairs/thermal.spec.mjs",
-        "line": 13
+        "line": 25
       },
       "titleSha256": "37cd1d0cc59d3b3c4da60fa76224c115e052a6ef282e31f2dc2aefa25a3174d7"
     },
@@ -502,7 +502,7 @@
       "id": "YWCA-THERMAL-002",
       "source": {
         "file": "final-functional-repairs/thermal.spec.mjs",
-        "line": 38
+        "line": 69
       },
       "titleSha256": "015b1603fe12d295c07f68618afc41ba28137ccbf89a563854edd45011beab27"
     },
@@ -510,7 +510,7 @@
       "id": "YWCA-THERMAL-003",
       "source": {
         "file": "final-functional-repairs/thermal.spec.mjs",
-        "line": 47
+        "line": 99
       },
       "titleSha256": "f566ea9250ff775e6da44558d33c4613bf326469d2de7cf866e82605dc5c65ff"
     }

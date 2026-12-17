@@ -26,6 +26,13 @@ export function playwrightCategory(error,status){
  if(expectation||code==='ERR_ASSERTION')return 'assertion mismatch';
  if(/hook|fixture/i.test(text))return 'fixture';return 'unknown';
 }
+function approvedFailureSource(error,file){
+ if(!file)return null;
+ const line=error?.location?.line,location=String(error?.location?.file||'').replaceAll('\\','/');
+ if((location===file||location.endsWith('/'+file))&&Number.isInteger(line)&&line>0&&line<=100000)return {file,line};
+ const escaped=file.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),match=String(error?.stack||'').replaceAll('\\','/').match(new RegExp('(?:^|/)'+escaped+':(\\d+):\\d+'));
+ const sourceLine=Number(match?.[1]);return Number.isInteger(sourceLine)&&sourceLine>0&&sourceLine<=100000?{file,line:sourceLine}:null;
+}
 export function playwrightDiagnostics(report,{exitCode=null,errorCode=null,status='FAIL'}={}){
  const totals={total:0,passed:0,failed:0,flaky:0,skipped:0},categories=new Map(),safeCodes=new Set(),tests=[];let unregisteredTests=0;
  function visit(suite){
@@ -39,7 +46,7 @@ export function playwrightDiagnostics(report,{exitCode=null,errorCode=null,statu
    const errors=failures.flatMap(r=>r.errors||[]),category=failed?playwrightCategory(errors[0],failures[0]?.status):null;
    if(failed)categories.set(category,(categories.get(category)||0)+1);for(const error of errors)if(codes.has(error.code))safeCodes.add(error.code);
    const duration=results.reduce((n,r)=>n+(Number.isFinite(r.duration)&&r.duration>=0&&r.duration<=1200000?r.duration:0),0);
-   if(tests.length<256)tests.push({id:known?.id||'UNREGISTERED',source:known?{...known.source}:null,status:skipped?'skipped':failed?'failed':flaky?'flaky':'passed',category,durationMs:Math.round(duration)});
+   if(tests.length<256)tests.push({id:known?.id||'UNREGISTERED',source:known?{...known.source}:null,status:skipped?'skipped':failed?'failed':flaky?'flaky':'passed',category,failureSource:failed&&known?approvedFailureSource(errors[0],known.source.file):null,durationMs:Math.round(duration)});
   }
   for(const child of suite?.suites||[])visit(child);
  }
