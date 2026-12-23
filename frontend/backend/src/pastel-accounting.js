@@ -61,7 +61,9 @@ export function amounts(amount,c){
  const gross=decimalCents(amount),parts=c.taxRate.split('.'),rate=BigInt(parts[0]+(parts[1]||'').padEnd(4,'0')),base=1000000n;
  // A payment is the gross control amount, including for exclusive-price document layouts.
  const net=c.taxTreatment==='exempt'?gross:c.roundingTarget==='tax'?gross-rounded(gross*rate,base+rate,c.rounding):rounded(gross*base,base+rate,c.rounding),tax=gross-net;
- const unit=c.taxTreatment==='inclusive'?gross:net,scale=10n**BigInt(c.unitPrecision),unitScaled=unit*scale/100n;
+ const scale=10n**BigInt(c.unitPrecision),exclusive=c.taxTreatment==='exclusive';
+ const unitScaled=exclusive?rounded(gross*base*scale,100n*(base+rate),c.rounding):gross*scale/100n;
+ if(exclusive){const serializedNet=rounded(unitScaled*100n,scale,c.rounding),serializedTax=rounded(unitScaled*rate*100n,scale*base,c.rounding);if(serializedNet!==net||serializedTax!==tax||serializedNet+serializedTax!==gross)fail('Configured exclusive unit-price precision and VAT rounding do not reconcile with verified gross. Review precision or the approved tax treatment; no export was created.',409);}
  const unitPrice=String(unitScaled/scale)+'.'+String(unitScaled%scale).padStart(c.unitPrecision,'0');
  if(net+tax!==gross)fail('Tax reconciliation failed.',409);
  return {netAmount:money(net),taxAmount:money(tax),grossAmount:money(gross),unitPrice};
