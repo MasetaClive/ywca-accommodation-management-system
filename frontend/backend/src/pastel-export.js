@@ -1,3 +1,4 @@
+import {createAccountingRouter} from './pastel-configuration.js';
 import {Router} from 'express';
 import {z} from 'zod';
 import {reportRange} from './financial-reports.js';
@@ -25,7 +26,7 @@ export const mappingBlockers=Object.freeze([
  'Confirm the installed Pastel document import field meanings, encoding and reference limits.',
  'Confirm tax code, tax rate, inclusive/exclusive treatment and line/document rounding.',
  'Confirm buyer name/address, VAT, TIN, phone and due-date field mappings against a test import.',
- 'Obtain accountant review and successful Pastel test-import acceptance before enabling production export.'
+ 'Record external Pastel import acceptance separately; a download never proves import success.'
 ]);
 export const emptyDraft=()=>({taxCode:'',taxRate:'',taxTreatment:'',rounding:'',referenceMaxLength:null,buyerNameField:null,buyerAddressField:null,buyerVatField:null,buyerTinField:null,buyerPhoneField:null,dueDateField:null,evidence:''});
 const position=z.number().int().min(2).max(29).nullable();
@@ -36,7 +37,6 @@ export function validateDraft(body){
  if(new Set(positions).size!==positions.length||positions.some(v=>[2,5,6,7,9,10,20,25].includes(v)))fail('Buyer/due-date fields must be distinct and cannot overwrite observed fixed document fields.');
  return parsed.data;
 }
-function configuration(db){const row=db.prepare("SELECT value FROM settings WHERE key='pastel_export_draft'").get();return {draft:row?validateDraft(JSON.parse(row.value)):emptyDraft(),status:'unverified',productionEnabled:false,blockers:mappingBlockers,fixed:{customerAccount:'USD001',itemCode:'1100/010',description:'Accommodation'}};}
 export function pastelPreview(db,range){
  if(!customerTypesReady(db))fail('The existing customer/company schema must be activated through its approved procedure before this report can be used.',503);
  const rows=db.prepare(`SELECT p.id,p.booking_id,p.amount,p.method,p.paid_at,
@@ -68,13 +68,4 @@ export function syntheticCandidate(range){
  for(const [i,name,address] of [[1,'SYNTHETIC INDIVIDUAL','TEST INDIVIDUAL ADDRESS'],[2,'SYNTHETIC COMPANY','TEST COMPANY ADDRESS']]){const h=[...header];h[1]='YT90000'+i;h[6]=d;h[13]=name.padEnd(30);h[14]=address.padEnd(30);h[15]='TEST CITY'.padEnd(30);h[20]=d;records.push(h,[...detail]);}
  return {filename:`SYNTHETIC_TEST_ONLY_YWCA_Pastel_${range.from}_to_${range.to}.csv`,mediaType:'text/csv;charset=us-ascii',content:records.map(pastelCsvRow).join('\r\n')+'\r\n',syntheticOnly:true,productionApproved:false,totalInclusive:'20.00',note:'Unverified sample tax/code values copied only for isolated Pastel test import. Never import into the live company.'};
 }
-export function createPastelRouter(db,transaction){
- const router=Router(),range=req=>{const r=pastelPeriod(req.query);if(!r)fail('Select valid ordered reporting dates and a supported period.');return r;};
- const safe=fn=>(req,res)=>{try{return fn(req,res);}catch(error){return res.status(error.status||500).json({message:error.status?error.message:'Pastel report could not be prepared.'});}};
- router.get('/configuration',safe((_req,res)=>res.json(configuration(db))));
- router.put('/configuration',safe((req,res)=>{const draft=validateDraft(req.body);transaction(()=>{db.prepare("INSERT INTO settings(key,value) VALUES('pastel_export_draft',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(JSON.stringify(draft));db.prepare('INSERT INTO audit_logs(actor_user_id,action,entity_type,details,created_at) VALUES(?,?,?,?,?)').run(req.user.sub,'pastel-configuration-draft','settings',JSON.stringify({status:'unverified',productionEnabled:false}),new Date().toISOString());});return res.json({...configuration(db),message:'Draft saved. Production export remains disabled pending mapping and test-import acceptance.'});}));
- router.get('/preview',safe((req,res)=>res.json(pastelPreview(db,range(req)))));
- router.get('/test-candidate',safe((req,res)=>res.json(syntheticCandidate(range(req)))));
- router.get('/download',safe((req,res)=>{range(req);return res.status(409).json({code:'PASTEL_MAPPING_UNCONFIRMED',message:'Production Pastel export is disabled until field mappings, tax rules and test-import acceptance are confirmed.',blockers:mappingBlockers});}));
- return router;
-}
+export function createPastelRouter(db,transaction){return createAccountingRouter(db,transaction,{pastelPeriod,pastelPreview,pastelCsvRow,syntheticCandidate});}

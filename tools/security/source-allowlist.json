@@ -24,8 +24,8 @@
     },
     {
       "path": ".gitignore",
-      "size": 10403,
-      "sha256": "594c4edd754ac81120c2d90681b9cb0ea0b3d4c37940e1a3b6a46f9798eb27db"
+      "size": 10609,
+      "sha256": "c1963652c4adfb51f0413c7b5f59e9227161720c727fdc9bdcd1608c06a571d8"
     },
     {
       "path": ".node-version",
@@ -79,8 +79,8 @@
     },
     {
       "path": "docs/production/PASTEL_PERIOD_EXPORT.md",
-      "size": 5702,
-      "sha256": "a2c03273a2d12900c3c7526270c84c843b3783b18c6e1cfc66531713261ac137"
+      "size": 9792,
+      "sha256": "9cf3999cf8715111c4ec2ca8330ca238e8fb80b103e3f69126561ee399468d78"
     },
     {
       "path": "docs/production/RELEASE_QUALIFICATION_DIAGNOSTICS.md",
@@ -99,8 +99,8 @@
     },
     {
       "path": "final-functional-repairs/pastel.spec.mjs",
-      "size": 5764,
-      "sha256": "9ea9493e6d7eb40361593d9d6480fcccb3cbe2f05b77215afc71fc89d9537310"
+      "size": 8746,
+      "sha256": "8fbb5fbbd6e7c9b772faf672a242355114f116346d66626193db630e957f5d66"
     },
     {
       "path": "final-functional-repairs/playwright.config.mjs",
@@ -194,8 +194,8 @@
     },
     {
       "path": "frontend/backend/package.json",
-      "size": 1680,
-      "sha256": "d53180e22ced808b53a2e0d463f3adb52e0e3be9805ef4aee1e19202f0df9f9f"
+      "size": 1713,
+      "sha256": "d4f979fe346c0c8fb2be2e08723e8e035492efbb827068100d59af6c2c0c8715"
     },
     {
       "path": "frontend/backend/scripts/run-lan.mjs",
@@ -274,8 +274,8 @@
     },
     {
       "path": "frontend/backend/src/db.js",
-      "size": 14118,
-      "sha256": "9d7869924623b4ad1b1ca5c94bb9a987dcacb924547c5dfc645db8322a42c559"
+      "size": 14298,
+      "sha256": "5279cf1471c2c06986b110298a70896f1bf4e8715c6625eafb9806aebfa51f39"
     },
     {
       "path": "frontend/backend/src/deployment.js",
@@ -298,9 +298,19 @@
       "sha256": "c4a07dd46c45da3ad791e6c540d009ae6cff04e7d34ace1ba148e9d3bd9125cb"
     },
     {
+      "path": "frontend/backend/src/pastel-accounting.js",
+      "size": 9604,
+      "sha256": "8b52d059d6f0226479cfe079345b84eafdec71278be4b3b1c4a34d06d966de57"
+    },
+    {
+      "path": "frontend/backend/src/pastel-configuration.js",
+      "size": 12881,
+      "sha256": "e71bd9abd55403ff8e2eecee37990245ee50c36ef158656ffeb27f5ea26e7a0c"
+    },
+    {
       "path": "frontend/backend/src/pastel-export.js",
-      "size": 9773,
-      "sha256": "ece6b029046fe32b6881966d86e4a1ad405233c2591d4f9c5e905412dfce1e91"
+      "size": 8054,
+      "sha256": "e4c374ede7b8ecfb39a56b9ec8ea05ae3f373882ccbed90f5ed2ed133ba701f1"
     },
     {
       "path": "frontend/backend/src/pre-barcode-checkout.js",
@@ -334,8 +344,8 @@
     },
     {
       "path": "frontend/backend/src/server.js",
-      "size": 110298,
-      "sha256": "a24cd5b17eb51ee989e99d3cc4cc97334165126097618542de7bacb3ecadac4a"
+      "size": 110300,
+      "sha256": "d12911990d0cacf406a2fa6babe8c91667d30c70ac0cb74fdfd74fd5197cb695"
     },
     {
       "path": "frontend/backend/src/sqlite-backup.js",
@@ -413,6 +423,11 @@
       "sha256": "01fec3ff403e58eacc93ae0fcc2ed91cb798f5d8dbe479430829c95f293aa0ce"
     },
     {
+      "path": "frontend/backend/tests/helpers/pastel-accounting-fixture.mjs",
+      "size": 567,
+      "sha256": "a3b145a65556f9e0e911a0919090f52963e0e69bbef3adefb6bde9813b94ee19"
+    },
+    {
       "path": "frontend/backend/tests/helpers/private-directory.mjs",
       "size": 569,
       "sha256": "6a5fcef71cb9feb664623e8f51dda9b8ae2716af87ffc91339bd437a5b14a33f"
@@ -478,9 +493,14 @@
       "sha256": "4c9216f7f88a718baa445aae47cd09ac95903917a842f83b93100730280e6811"
     },
     {
+      "path": "frontend/backend/tests/pastel-accounting.test.mjs",
+      "size": 7560,
+      "sha256": "2b84eab5de59469a2778e1081f7e1e0c79ad05a437a174ceefe5a8ddbcbacbdf"
+    },
+    {
       "path": "frontend/backend/tests/pastel-api.test.mjs",
-      "size": 7893,
-      "sha256": "dd32a2f562d5dee74efcc4e7d535c8cf857e41af5ac466037cf46f26b5b79fe6"
+      "size": 19266,
+      "sha256": "2463718a18444a34a1ae93f0dc7ff564620b3410ebf648afd033551e026e3ced"
     },
     {
       "path": "frontend/backend/tests/pastel-export.test.mjs",
@@ -764,8 +784,8 @@
     },
     {
       "path": "frontend/src/PastelExport.jsx",
-      "size": 9282,
-      "sha256": "15a1ecf4c8ef0b4cddefdc3f533b562ff9f8a8ac5f00d328438dedd75863e609"
+      "size": 14146,
+      "sha256": "5bfee2356d4b112d182856eef9194de461aa8c294e6af13bc499d74f41c37ce1"
     },
     {
       "path": "frontend/src/pastelPeriods.js",
@@ -990,7 +1010,7 @@
     {
       "path": "tools/ci/browser-test-catalog.json",
       "size": 16172,
-      "sha256": "d44a851bd236273c307378aa37ff8edd026a1ee50bdc655e21d04f78f5cbc5c9"
+      "sha256": "e426b734d91025071e5a27aa56184bb2093c21581911380a3c482a5e825e1de6"
     },
     {
       "path": "tools/ci/diagnostics.mjs",
@@ -1015,7 +1035,7 @@
     {
       "path": "tools/ci/policy.mjs",
       "size": 2298,
-      "sha256": "a89ae12f4e080f5719d76e0cd3fec99e81d53e31d07830966b70cabc54a285f0"
+      "sha256": "ee2211cf9b6dbe019ada60888edcd13f5b0b6b46d8d1ab21bd2259abeeebbda8"
     },
     {
       "path": "tools/ci/policy.test.mjs",

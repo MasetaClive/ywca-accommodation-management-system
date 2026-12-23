@@ -1,0 +1,2 @@
+import {emptyAccounting} from '../../src/pastel-accounting.js';
+export function syntheticAccounting(){const c=emptyAccounting();Object.assign(c,{taxCode:'TEST-VAT',taxRate:'15',taxTreatment:'inclusive',rounding:'half-up',roundingTarget:'net',currency:'USD',currencyConfirmed:true,effectiveFrom:'2020-01-01',dueDays:30,dateFormat:'DD/MM/YYYY',encoding:'ascii',evidence:'SYNTHETIC ACCOUNTING FIXTURE ONLY; not approved YWCA values.'});for(const fields of [c.header,c.detail])for(const s of fields)if(s.source==='unconfirmed'){s.source='literal';s.value='0';}return c;}

@@ -65,6 +65,8 @@
 !/frontend/backend/src/financial-reports.js
 !/frontend/backend/src/money.js
 !/frontend/backend/src/network-policy.js
+!/frontend/backend/src/pastel-accounting.js
+!/frontend/backend/src/pastel-configuration.js
 !/frontend/backend/src/pastel-export.js
 !/frontend/backend/src/pre-barcode-checkout.js
 !/frontend/backend/src/protected-config.js
@@ -88,6 +90,7 @@
 !/frontend/backend/tests/helpers/db-isolation.mjs
 !/frontend/backend/tests/helpers/graceful-spawn.mjs
 !/frontend/backend/tests/helpers/graceful-worker.mjs
+!/frontend/backend/tests/helpers/pastel-accounting-fixture.mjs
 !/frontend/backend/tests/helpers/private-directory.mjs
 !/frontend/backend/tests/helpers/room-key-fixtures.mjs
 !/frontend/backend/tests/helpers/start-isolated.mjs
@@ -101,6 +104,7 @@
 !/frontend/backend/tests/native-windows-policy.test.mjs
 !/frontend/backend/tests/p0.test.mjs
 !/frontend/backend/tests/p0f.test.mjs
+!/frontend/backend/tests/pastel-accounting.test.mjs
 !/frontend/backend/tests/pastel-api.test.mjs
 !/frontend/backend/tests/pastel-export.test.mjs
 !/frontend/backend/tests/pre-barcode-checkout.test.mjs

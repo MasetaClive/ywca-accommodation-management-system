@@ -1,37 +1,79 @@
 # Version 1.0.3 — Administration Pastel Export
 
-Baseline: 303eaae15d7cc1df170e971f6d254f872a1d9682. Feature branch: feature/pastel-period-export.
+## Implementation and accounting acceptance are separate
 
-## Delivered behavior
+Administration > Pastel Export supports actual verified-payment exports once a Manager saves and explicitly confirms complete accounting settings. It is not permanently restricted to synthetic data. Essential unknown values remain unset; no YWCA VAT rate, tax code, currency, undocumented control code or import-field meaning is invented.
 
-Managers open Administration > Pastel Export. Day, ISO Monday–Sunday week, month, year and custom dates support historical selection. From/To are inclusive Harare calendar dates; the server computes UTC start inclusive and next-day end exclusive. Selection uses actual payments.paid_at, including supported offset timestamps. No shift membership, posting reservation or UI page limit controls inclusion.
+External Pastel compatibility is **not tested**. No Pastel installation is available. A real-record export before external acceptance is named REQUIRES_PASTEL_ACCEPTANCE_YWCA_Pastel_…csv and the interface explicitly warns against live import until an isolated test-company import has been accepted. This is an actual configured export, not an internal preview CSV. A download never proves import success or marks financial records posted.
 
-The backend selects verified, non-voided payments with no payment_voids row, joins authoritative booking guest/company payer and unique receipt relationships, and sums using existing decimalCents/money BigInt helpers. Every matching payment appears once. Partial payments retain separate stable payment references. Totals are decimal strings. Missing relationship and unplaceable-date warnings are explicit. Currency was not historically captured per payment/receipt in this baseline; no currency is invented.
+Only Managers can read settings/history, save, confirm, record external acceptance, preview or download either CSV. Matrons and unauthenticated requests are rejected by the existing server authorization middleware. Private configuration and document metadata are excluded from shared dashboard settings.
 
-No new schema is required. The existing customer/company schema must already be active; it is never activated automatically. Existing generic settings stores the Manager-only unverified draft under pastel_export_draft. Draft saving and its non-sensitive audit entry are atomic. The private draft key is excluded from shared dashboard settings, so Matrons cannot read it through that indirect path. It does not rewrite any financial record or unlock export.
+## Persistent accounting configuration
 
-## Production gate — deliberately closed
+Settings are stored in the existing SQLite settings table; **no new schema or migration flag is required**. The existing customer/company schema is a prerequisite and is never activated automatically.
 
-The supplied workbook expressly marks buyer fields, tax rules and due-date meaning as unverified. The owner confirmed these are not yet available and requested configuration support. The UI provides draft tax code/rate, treatment, rounding, reference length and buyer/due-date positions. Unknown/unconfirmed values remain blank, and approval/productionEnabled flags supplied by a caller are rejected. Even a complete draft remains unverified. Production download returns 409 PASTEL_MAPPING_UNCONFIRMED. No Sage adapter is enabled or contacted.
+Manager controls:
+- VAT code and decimal rate (0–100%, at most four decimal places).
+- Inclusive, exclusive or exempt price treatment; exemption requires zero rate.
+- Half-up, half-even or down rounding and whether calculated tax or net is rounded.
+- Currency ISO code and explicit confirmation that historical payments and account USD001 share that currency. Historical payments have no per-payment currency field; no automatic conversion is attempted.
+- Effective-from date, payment-date due-day offset, DD/MM/YYYY or ISO dates.
+- Document prefix, base-36 payment identifier padding and maximum length. Values are never truncated.
+- ASCII, Windows-1252 or UTF-8 without BOM; CRLF and comma delimiter.
+- Every one of the 29 Header and 29 Detail fields: source, literal, padded width and whether required for all customers, companies, individuals or optional.
+- Accounting evidence and a separate explicit confirmation of the saved revision.
 
-This is a supported preview/configuration/test-candidate implementation, NOT an approved production accounting export. Confirm actual layout/encoding, field semantics, tax code/rate, tax-inclusive/exclusive calculations and rounding, customer master vs document address behavior, reference constraints, currency, and invoice treatment of multiple/partial payments. Obtain accountant review and successful import into an isolated Pastel test company. Further reviewed formatter enablement and merge approval are required; entering a rate does not make it correct.
+Record markers, customer account USD001, item 1100/010 and description Accommodation are fixed. Initial suggested buyer/date slots are unconfirmed suggestions, not evidence of compatibility. Unknown nonblank sample codes must be resolved explicitly. Previously saved legacy configuration values are retained for review but do not become confirmed automatically. Field widths reject overflow instead of truncating names, identifiers or amounts. Unsafe CSV formulas/control characters and unrepresentable encoding characters fail closed.
 
-## Source evidence and mapping limits
+Saving creates a new revision and invalidates confirmation for that revision. Optimistic revision checks reject stale saves. Confirmation requires all mandatory values, mappings and evidence. Configuration saving/confirmation and audit events commit atomically. Prior revisions remain available through Manager-only history and GET /configuration/history/:revision. Existing generic settings backup/recovery includes these records.
 
-Original customer-containing files are not copied into Git. The developer inspected all three locally:
-- test1.csv SHA-256 f4eed78163e2acf760d7818301614c157fc632aa728e671a5504162639425026: two ASCII records, no BOM, CRLF, exactly 29 fields including trailing blanks.
-- csdocsp.enz SHA-256 88ee0e6182447193ff36dc0e0523845e85df6c77ee0caaf4ccaf9102a6fdf4e2: readable printed Invoice layout. It references document/date/account, buyer fields, quantity/unit price/tax/total. It does not establish import-field positions. It has no dedicated national-ID/next-of-kin field; these are never placed in VAT/TIN.
-- Corrected workbook: Pastel CSV preview and Invoice field review. It proposes customer header 14/address 15/city 16, explicitly marks mappings unverified, and is not an import specification.
+An unsealed payment uses the latest effective configuration applicable to its Harare payment date. A newer unconfirmed applicable revision blocks it rather than falling back silently. Previously exported documents retain their original profile and rows. Periods mixing incompatible layouts/encodings/currencies fail as a whole; no eligible payments are silently discarded.
 
-Observed sample positions (one-based): Header 1 record marker, 2 document-like reference, 5 account USD001, 6 sample code 6, 7 date DD/MM/YYYY, 9 sample Y, 10 sample 0, 14–18 padded text block, 20 sample 0, 21 another date (meaning unconfirmed), 25 sample 1. Other observed blanks/padding are preserved in the synthetic candidate.
-Detail 1 marker, 2 sample 0, 3 sample quantity 1, 4 sample 8.696, 5 sample 10, 7 sample 5, 8 sample 3, 9 sample 0, 10 item 1100/010 padded to 15, 11 Accommodation padded to 40, 12 sample 4, 14 sample 1; remaining observed blanks retained. These samples do not prove tax semantics or policy. No 15% tax rule is inferred from 8.696 and 10.
+## Payment selection and exact calculations
 
-## Synthetic test candidate
+Day, Monday–Sunday week, month, year and custom historical periods use inclusive Africa/Harare calendar dates: UTC start inclusive and next-day end exclusive. Selection uses payments.paid_at. It does not depend on shifts, posting reservations or UI pagination.
 
-Download synthetic test CSV is separate from the real-record preview. It always generates two test documents (one SYNTHETIC INDIVIDUAL, one SYNTHETIC COMPANY), four 29-field Header/Detail records, exactly 20.00 sample inclusive total, stable distinct YT900001/YT900002 test references, ASCII without BOM and CRLF. It copies observed sample codes/numbers only for an isolated test import; it does not calculate unconfirmed tax or serialize real customer information. Proposed name/address/due-date slots must be checked in Pastel. Its filename starts SYNTHETIC_TEST_ONLY. Never import into the live company. Repeated downloads are identical for the same period and change no payment, receipt, booking, reservation or posting.
+Selection includes only verified, non-voided payments without payment_voids records. Each payment joins its actual booking, guest/company payer and unique receipt. Partial payments and multiple guests/bookings remain distinct. Pending/rejected/voided/reversed payments are excluded. Invalid dates, unresolved relationships, missing required buyer values, incompatible layouts and changed sealed financial identities block export explicitly.
 
-Use tools/release/pastel-test-candidate.mjs to generate the local test candidate and sidecar note in ignored evidence/pastel-export. All production tests use synthetic databases and credentials. Original reference files, generated CSVs, browser raw artifacts, operational data and secrets remain excluded from publication.
+Every payment produces one Header and one Detail record. Verified payment amount is the gross control amount. Integer/rational arithmetic derives net and VAT using the configured rate, rounding mode and rounding target; net + VAT must equal gross for every document and the total gross must equal the eligible verified-payment total. Exclusive-price layouts serialize net unit prices; inclusive layouts serialize gross unit prices. One payment/document/detail means line/document rounding scope is identical. Quantity is one; unit-price decimal precision is configurable from two to six.
 
-## Release readiness
+The supplied sample's 8.696 and 10 do not establish an approved tax rule. No tax rate is inferred from them. Accounting must confirm whether payment-based document exports and partial-payment treatment match its actual Pastel import process.
 
-Run the full existing quality and security workflows, with the new API/unit/browser cases included. No release or installer generation is authorized until passing CI, Pastel test-import acceptance, approval of mappings/formatter and merge approval. Existing Version 1.0.2 application and NSIS artifacts remain unchanged. No automatic production deployment.
+## Repeat downloads, history and audit
+
+On first successful real export the server atomically seals per-payment document metadata, reserves its document reference and appends the download audit event. These use indexed, namespaced settings keys:
+- pastel_export_current
+- pastel_export_profile:<revision>
+- pastel_export_document:<payment ID>
+- pastel_export_reference:<reference>
+
+They contain configuration/document snapshots, not new payments, receipts, postings or accounting batches. No new database table is necessary. Existing protected database backups preserve them. Download audit records contain Manager identity, server timestamp, period, counts, totals, configuration revisions and SHA-256 checksum. The Manager interface shows the latest 100 downloads and configuration revision history.
+
+Repeated/overlapping downloads reuse existing document references and exact sealed document rows. Changed financial identity requires reconciliation. Newly voided payments are freshly excluded even if previously exported; their reserved references remain unavailable for reuse. Nothing is silently marked posted and nothing is automatically transferred to Pastel. Operators must reconcile overlapping/repeated imports in Pastel; the application cannot deduplicate imports performed outside it.
+
+Serialization, encoding, totals and all reservations/audit writes succeed together or roll back. The checksum is of the exact downloaded bytes. No partial CSV is returned after an error.
+
+## Separate synthetic acceptance download
+
+Before confirmation, the synthetic button provides the clearly labelled observed sample with unverified sample values. After confirmation it uses the **same production formatter and saved profile** for two synthetic documents totalling 20.00. It never serializes real customers or reserves references and never changes financial records. The filename starts SYNTHETIC_TEST_ONLY. Import only into an isolated Pastel test company.
+
+## Validation and deployment
+
+Focused unit/API/browser regressions cover configuration validation, authorization, stale revisions, exact totals, tax rounding, field counts/padding, encoding, required company data, date boundaries, repeated exports, exclusions, collision prevention, rollback on audit failure and persistence after logout, independent database reopening and actual isolated backend restart.
+
+A restart regression also confirmed an existing startup backfill populated individual name fields on company records. The narrowly scoped startup correction excludes typed company records while preserving the legacy individual-name backfill. The strict full business-record baseline is checked across restart.
+
+The mandatory qualification pipeline retains all existing business, barcode, authentication, maintenance, WAL, Windows installer, browser/LAN, diagnostic privacy, source/dependency security and release-authorization checks. No operational installation, credentials or data are accessed. Computer power-cycle behavior has not been physically tested; settings and sealed metadata are durable SQLite records and survive the tested process restart/reopen.
+
+For client installation: approve/merge the implementation after passing CI; use the existing controlled release/install process; configure genuine accounting values, map all fields, review and Manager-confirm; download the configured synthetic sample and reconcile against the supplied specification; obtain external Pastel test-company import acceptance and record its evidence before importing actual customer exports. No source change should be needed merely to enter those confirmed settings.
+
+No merge, release/package publication or operational deployment is performed by this PR update.
+
+## Reference provenance
+
+Customer-containing originals are not committed:
+- test1.csv SHA-256 f4eed78163e2acf760d7818301614c157fc632aa728e671a5504162639425026: ASCII, CRLF, two 29-field records.
+- csdocsp.enz SHA-256 88ee0e6182447193ff36dc0e0523845e85df6c77ee0caaf4ccaf9102a6fdf4e2: readable printed invoice layout; not an import-field specification.
+- YWCA_Pastel_Corrected_Template.xlsx proposes buyer slots and expressly leaves tax, buyer fields and due-date semantics unverified.
+
+National ID and next of kin are never substituted for VAT/TIN. Existing customer-report CSVs, End of Shift journals, Sage safeguards, payment verification, roles and credentials are unchanged.
