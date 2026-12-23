@@ -1,3 +1,4 @@
+import {createPastelRouter} from './pastel-export.js';
 import {reportRange,financialReport,incomeReport,methodReport,outstandingReport} from './financial-reports.js';
 import {validStaffPassword} from './staff-password.js';
 import {decimalCents} from './money.js';
@@ -499,7 +500,7 @@ app.get("/api/dashboard", (req, res) => {
   const roomTypes = db.prepare("SELECT id, name, price FROM room_types ORDER BY name").all();
 
   const settings = {};
-  db.prepare("SELECT key, value FROM settings").all().forEach((s) => {
+  db.prepare("SELECT key, value FROM settings WHERE key NOT LIKE 'pastel_export_%'").all().forEach((s) => {
     settings[s.key] = s.value;
   });
 
@@ -1152,6 +1153,7 @@ app.get("/api/backups", requireRole(["manager"]), (_req, res) => {
 // ==========================================
 const adminRouter = express.Router();
 adminRouter.use(requireRole(["manager"]));
+adminRouter.use('/pastel-export',createPastelRouter(db,runInTransaction));
 
 function staffWrite(handler) {
   return (req,res) => {
@@ -1493,7 +1495,7 @@ adminRouter.delete("/rooms/:id", roomAdminMutation(req => {
 
 // SYSTEM SETTINGS
 adminRouter.get("/settings", (req, res) => {
-  const settings = db.prepare("SELECT key, value FROM settings").all();
+  const settings = db.prepare("SELECT key, value FROM settings WHERE key NOT LIKE 'pastel_export_%'").all();
   const settingsMap = {};
   settings.forEach((s) => {
     settingsMap[s.key] = s.value;
@@ -1505,6 +1507,10 @@ adminRouter.post("/settings", (req, res) => {
   const parsed = settingsSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ message: "Invalid settings payload." });
+  }
+
+  if (Object.keys(parsed.data).some(key => key.toLowerCase().startsWith("pastel_export_"))) {
+    return res.status(400).json({ message: "Use the validated Pastel accounting configuration endpoints for these reserved settings." });
   }
 
   const now = new Date().toISOString();

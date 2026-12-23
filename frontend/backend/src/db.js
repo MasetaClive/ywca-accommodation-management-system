@@ -255,7 +255,8 @@ export function initializeDatabase(env) {
     );`);
   // Backfill split names where possible (preserve existing name)
   try {
-    const rows = db.prepare("SELECT id, name FROM clients WHERE (first_name IS NULL OR surname IS NULL)").all();
+    const typedClients = db.prepare("PRAGMA table_info(clients)").all().some(column => column.name === "customer_type");
+    const rows = db.prepare("SELECT id, name FROM clients WHERE (first_name IS NULL OR surname IS NULL)" + (typedClients ? " AND customer_type <> 'company'" : "")).all();
     const upd = db.prepare("UPDATE clients SET first_name = ?, surname = ? WHERE id = ?");
     runInTransaction(() => {
       rows.forEach((r) => {

@@ -513,6 +513,22 @@
         "line": 99
       },
       "titleSha256": "f566ea9250ff775e6da44558d33c4613bf326469d2de7cf866e82605dc5c65ff"
+    },
+    {
+      "id": "YWCA-PASTEL-001",
+      "source": {
+        "file": "final-functional-repairs/pastel.spec.mjs",
+        "line": 3
+      },
+      "titleSha256": "a57e234db11ea635159be3a1a62a1d7ee4fe0d9ca2caa468e324a0ee2d501b9a"
+    },
+    {
+      "id": "YWCA-PASTEL-002",
+      "source": {
+        "file": "final-functional-repairs/pastel.spec.mjs",
+        "line": 29
+      },
+      "titleSha256": "7b6ababc1c9e26bb9cc6ae8afbb48fe96188207ac01ef3a47d33a784a33e2fb5"
     }
   ]
 }
