@@ -21,9 +21,11 @@
 !/business-audit/playwright.audit.config.mjs
 !/business-audit/related-edges.test.mjs
 !/docs/production/ASYNC_STATE_INVENTORY.md
+!/docs/production/PASTEL_PERIOD_EXPORT.md
 !/docs/production/RELEASE_QUALIFICATION_DIAGNOSTICS.md
 !/docs/production/THERMAL_RECEIPT_PRINTING.md
 !/final-functional-repairs/async-state.spec.mjs
+!/final-functional-repairs/pastel.spec.mjs
 !/final-functional-repairs/playwright.config.mjs
 !/final-functional-repairs/qualification.spec.mjs
 !/final-functional-repairs/repairs.spec.mjs
@@ -63,6 +65,7 @@
 !/frontend/backend/src/financial-reports.js
 !/frontend/backend/src/money.js
 !/frontend/backend/src/network-policy.js
+!/frontend/backend/src/pastel-export.js
 !/frontend/backend/src/pre-barcode-checkout.js
 !/frontend/backend/src/protected-config.js
 !/frontend/backend/src/reconciliation.js
@@ -98,6 +101,8 @@
 !/frontend/backend/tests/native-windows-policy.test.mjs
 !/frontend/backend/tests/p0.test.mjs
 !/frontend/backend/tests/p0f.test.mjs
+!/frontend/backend/tests/pastel-api.test.mjs
+!/frontend/backend/tests/pastel-export.test.mjs
 !/frontend/backend/tests/pre-barcode-checkout.test.mjs
 !/frontend/backend/tests/reception.test.mjs
 !/frontend/backend/tests/reconciliation-migration.test.mjs
@@ -142,6 +147,7 @@
 !/frontend/src/EndOfShift.css
 !/frontend/src/EndOfShift.jsx
 !/frontend/src/FormFeedback.jsx
+!/frontend/src/PastelExport.jsx
 !/frontend/src/RoomKeyManagement.jsx
 !/frontend/src/RoomKeyScanDialog.jsx
 !/frontend/src/RoomKeys.css
@@ -156,6 +162,7 @@
 !/frontend/src/journalDownload.js
 !/frontend/src/main.jsx
 !/frontend/src/modalFocus.js
+!/frontend/src/pastelPeriods.js
 !/frontend/src/print.css
 !/frontend/src/receiptPaper.js
 !/frontend/src/refreshLoop.js
@@ -178,6 +185,7 @@
 !/frontend/tests/legacy-checkout.test.mjs
 !/frontend/tests/login-payload.test.mjs
 !/frontend/tests/login-readiness.test.mjs
+!/frontend/tests/pastel-periods.test.mjs
 !/frontend/tests/read-error-ownership.test.mjs
 !/frontend/tests/receiptPaper.test.mjs
 !/frontend/tests/room-key-scanning.test.mjs
@@ -222,6 +230,7 @@
 !/tools/release/lib.mjs
 !/tools/release/package.mjs
 !/tools/release/package.test.mjs
+!/tools/release/pastel-test-candidate.mjs
 !/tools/release/runtime-manifest.json
 !/tools/release/smoke.mjs
 !/tools/release/verify.mjs

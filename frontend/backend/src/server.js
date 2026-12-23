@@ -1,3 +1,4 @@
+import {createPastelRouter} from './pastel-export.js';
 import {reportRange,financialReport,incomeReport,methodReport,outstandingReport} from './financial-reports.js';
 import {validStaffPassword} from './staff-password.js';
 import {decimalCents} from './money.js';
@@ -1152,6 +1153,7 @@ app.get("/api/backups", requireRole(["manager"]), (_req, res) => {
 // ==========================================
 const adminRouter = express.Router();
 adminRouter.use(requireRole(["manager"]));
+adminRouter.use('/pastel-export',createPastelRouter(db,runInTransaction));
 
 function staffWrite(handler) {
   return (req,res) => {

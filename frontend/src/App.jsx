@@ -1,3 +1,4 @@
+import PastelExport from './PastelExport.jsx';
 import {preferredThermalPaper,rememberThermalPaper,receiptPageRule} from './receiptPaper.js';
 import {createAsyncState,paymentAttemptFor,finishPaymentAttempt} from './asyncState.js';
 import {createErrorOwnership} from './errorOwnership.js';
@@ -1188,7 +1189,7 @@ function Application({invalidateSession}) {
                </div>
              </section>
   );
-  const viewTitle=activeTab==='dashboard'?'Reception':activeTab==='members'?'Customers':activeTab==='end-of-shift'?'End of Shift':activeTab==='payments'?'Payments':activeTab==='rooms'?'Rooms':({rooms:'Rooms',reports:'Reports',settings:'Settings',users:'Staff accounts',auditLogs:'Activity history',backups:'Backups',summary:'Administration'}[adminSubTab]||'Administration');
+  const viewTitle=activeTab==='dashboard'?'Reception':activeTab==='members'?'Customers':activeTab==='end-of-shift'?'End of Shift':activeTab==='payments'?'Payments':activeTab==='rooms'?'Rooms':({rooms:'Rooms',reports:'Reports',settings:'Settings',users:'Staff accounts',auditLogs:'Activity history',pastel:'Pastel Export',backups:'Backups',summary:'Administration'}[adminSubTab]||'Administration');
   function openAdmin(tab){setAdminSubTab(tab);setActiveTab('admin');}
 
   if (!token) {
@@ -1943,7 +1944,9 @@ function Application({invalidateSession}) {
               >
                  Financial Reports
               </button>
+              <button type="button" className={`subnav-item ${adminSubTab === "pastel" ? "active" : ""}`} onClick={()=>setAdminSubTab("pastel")}>Pastel Export</button>
             </div>
+            {adminSubTab === "pastel" && <PastelExport request={apiRequest}/> }
             {["summary","settings"].includes(adminSubTab) && <div className="operations-card">
              {adminSubTab === "settings" && (
                <div className="operations-card">
