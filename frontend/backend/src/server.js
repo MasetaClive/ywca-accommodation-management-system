@@ -500,7 +500,7 @@ app.get("/api/dashboard", (req, res) => {
   const roomTypes = db.prepare("SELECT id, name, price FROM room_types ORDER BY name").all();
 
   const settings = {};
-  db.prepare("SELECT key, value FROM settings").all().forEach((s) => {
+  db.prepare("SELECT key, value FROM settings WHERE key <> 'pastel_export_draft'").all().forEach((s) => {
     settings[s.key] = s.value;
   });
 

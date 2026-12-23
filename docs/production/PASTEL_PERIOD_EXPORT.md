@@ -8,7 +8,7 @@ Managers open Administration > Pastel Export. Day, ISO Monday–Sunday week, mon
 
 The backend selects verified, non-voided payments with no payment_voids row, joins authoritative booking guest/company payer and unique receipt relationships, and sums using existing decimalCents/money BigInt helpers. Every matching payment appears once. Partial payments retain separate stable payment references. Totals are decimal strings. Missing relationship and unplaceable-date warnings are explicit. Currency was not historically captured per payment/receipt in this baseline; no currency is invented.
 
-No new schema is required. The existing customer/company schema must already be active; it is never activated automatically. Existing generic settings stores the Manager-only unverified draft under pastel_export_draft. Draft saving and its non-sensitive audit entry are atomic. It does not rewrite any financial record or unlock export.
+No new schema is required. The existing customer/company schema must already be active; it is never activated automatically. Existing generic settings stores the Manager-only unverified draft under pastel_export_draft. Draft saving and its non-sensitive audit entry are atomic. The private draft key is excluded from shared dashboard settings, so Matrons cannot read it through that indirect path. It does not rewrite any financial record or unlock export.
 
 ## Production gate — deliberately closed
 
