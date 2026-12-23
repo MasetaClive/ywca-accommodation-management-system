@@ -79,8 +79,8 @@
     },
     {
       "path": "docs/production/PASTEL_PERIOD_EXPORT.md",
-      "size": 10116,
-      "sha256": "8ffdc438ebe6eced8c1540d78e6ace65747a51fcb8a347aeb5b9145b557f4f07"
+      "size": 10349,
+      "sha256": "9ec170545c6094899e5a41dc78991931e767e230a1c6840bcba8135a4236acc5"
     },
     {
       "path": "docs/production/RELEASE_QUALIFICATION_DIAGNOSTICS.md",
@@ -344,8 +344,8 @@
     },
     {
       "path": "frontend/backend/src/server.js",
-      "size": 110300,
-      "sha256": "d12911990d0cacf406a2fa6babe8c91667d30c70ac0cb74fdfd74fd5197cb695"
+      "size": 110578,
+      "sha256": "5f3b1cdc1f2690e5ecec3f2efbca39d91c1c9350e48302d19d4e3f01267d055a"
     },
     {
       "path": "frontend/backend/src/sqlite-backup.js",
@@ -499,8 +499,8 @@
     },
     {
       "path": "frontend/backend/tests/pastel-api.test.mjs",
-      "size": 19266,
-      "sha256": "2463718a18444a34a1ae93f0dc7ff564620b3410ebf648afd033551e026e3ced"
+      "size": 20179,
+      "sha256": "547504f51b22fa0b7fff19d219f8b0dc6f44e87cc6096889ec971e0edd3cbd6b"
     },
     {
       "path": "frontend/backend/tests/pastel-export.test.mjs",
@@ -1035,7 +1035,7 @@
     {
       "path": "tools/ci/policy.mjs",
       "size": 2298,
-      "sha256": "cfb9f4141caaf99185c6018c6b7e81f4603e0dda2ec208da9f44357ffc4fd9f6"
+      "sha256": "7f7ed21c78117db3d02a2f948a3009e49cd172b50f1fbad8d026abea344580d8"
     },
     {
       "path": "tools/ci/policy.test.mjs",

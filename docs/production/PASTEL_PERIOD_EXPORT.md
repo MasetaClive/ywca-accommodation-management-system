@@ -6,7 +6,7 @@ Administration > Pastel Export supports actual verified-payment exports once a M
 
 External Pastel compatibility is **not tested**. No Pastel installation is available. A real-record export before external acceptance is named REQUIRES_PASTEL_ACCEPTANCE_YWCA_Pastel_…csv and the interface explicitly warns against live import until an isolated test-company import has been accepted. This is an actual configured export, not an internal preview CSV. A download never proves import success or marks financial records posted.
 
-Only Managers can read settings/history, save, confirm, record external acceptance, preview or download either CSV. Matrons and unauthenticated requests are rejected by the existing server authorization middleware. Private configuration and document metadata are excluded from shared dashboard settings.
+Only Managers can read settings/history, save, confirm, record external acceptance, preview or download either CSV. Matrons and unauthenticated requests are rejected by the existing server authorization middleware. Private configuration and document metadata are excluded from shared dashboard settings and the generic Administration settings response. The generic settings write endpoint rejects the entire request if it contains reserved pastel_export_ keys, so it cannot bypass validation, confirmation or sealed-reference integrity.
 
 ## Persistent accounting configuration
 

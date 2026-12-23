@@ -1495,7 +1495,7 @@ adminRouter.delete("/rooms/:id", roomAdminMutation(req => {
 
 // SYSTEM SETTINGS
 adminRouter.get("/settings", (req, res) => {
-  const settings = db.prepare("SELECT key, value FROM settings").all();
+  const settings = db.prepare("SELECT key, value FROM settings WHERE key NOT LIKE 'pastel_export_%'").all();
   const settingsMap = {};
   settings.forEach((s) => {
     settingsMap[s.key] = s.value;
@@ -1507,6 +1507,10 @@ adminRouter.post("/settings", (req, res) => {
   const parsed = settingsSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ message: "Invalid settings payload." });
+  }
+
+  if (Object.keys(parsed.data).some(key => key.toLowerCase().startsWith("pastel_export_"))) {
+    return res.status(400).json({ message: "Use the validated Pastel accounting configuration endpoints for these reserved settings." });
   }
 
   const now = new Date().toISOString();
