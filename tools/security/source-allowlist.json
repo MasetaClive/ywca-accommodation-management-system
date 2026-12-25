@@ -955,7 +955,7 @@
     {
       "path": "lan-readiness-repairs/lan.spec.mjs",
       "size": 14940,
-      "sha256": "86739520278941976167128e942bf1dab6941ec43ad880f3ff1b0b24843dcbcd"
+      "sha256": "f3848616005f21866827069f9e5c5b477ba73aa3e329b4bc4767812e621a57ed"
     },
     {
       "path": "lan-readiness-repairs/playwright.config.mjs",
@@ -1219,8 +1219,8 @@
     },
     {
       "path": "tools/staging-smoke.mjs",
-      "size": 9233,
-      "sha256": "e70043815754a05b83950f80b4ef54e3e1636c4af6b6b84926e4f2d2b5f38b7f"
+      "size": 9253,
+      "sha256": "2ef0358216dbd82f4a2d0400d8e9ea85d983c8c8e0fcfd3370dccf1852d82a3b"
     },
     {
       "path": "tools/wal-backup-test.mjs",
