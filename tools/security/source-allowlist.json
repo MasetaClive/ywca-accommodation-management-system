@@ -25,7 +25,7 @@
     {
       "path": ".gitignore",
       "size": 10653,
-      "sha256": "b5170ac3da513d541038db8d37966c18b6ddfe1c93b34e2a9d408591baf14058"
+      "sha256": "7b259f595cab19d69f6e40f89d4ba6627e2d204c5b3dfba0a09b8d52b9f29ff8"
     },
     {
       "path": ".node-version",
@@ -94,8 +94,8 @@
     },
     {
       "path": "final-functional-repairs/async-state.spec.mjs",
-      "size": 12374,
-      "sha256": "005d7c836a4cd67c9c7f961825b5f3e22efb3693f7633501c4c50fd2717b325e"
+      "size": 13092,
+      "sha256": "75eb0205a183c2eb0dcc8064b57405faa2ef76ea53c533c37c6d5cd443594369"
     },
     {
       "path": "final-functional-repairs/pastel.spec.mjs",
@@ -344,8 +344,8 @@
     },
     {
       "path": "frontend/backend/src/server.js",
-      "size": 117236,
-      "sha256": "85c3eb4b39d3825e51de5a4e27900a150eb921fbf6b7dc42177dcda5b86d0da6"
+      "size": 117313,
+      "sha256": "279ab2c208dc1961e5a7e902031b39ca9231a289f3c0f9bc650173d0cfe600c9"
     },
     {
       "path": "frontend/backend/src/sqlite-backup.js",
@@ -389,8 +389,8 @@
     },
     {
       "path": "frontend/backend/tests/dormitory.test.mjs",
-      "size": 12364,
-      "sha256": "1dda778a2d86cb967f4405d20dce999cffe37d90785f90f03000e7bf21bffe04"
+      "size": 13260,
+      "sha256": "1ead437b51899562a2e3a0b1603e160b474749f5680107a643d1c47e7a336aec"
     },
     {
       "path": "frontend/backend/tests/end-of-shift.test.mjs",
@@ -489,8 +489,8 @@
     },
     {
       "path": "frontend/backend/tests/p0.test.mjs",
-      "size": 10631,
-      "sha256": "21bb2b375b7833256b63097d09ee18a9fb59baed312d5577a0b3671b6bb6ed5c"
+      "size": 10591,
+      "sha256": "e20eb7f12c47ea1ff871150b0797a9bc7d7769fb07b08315a8b1945c9f969f04"
     },
     {
       "path": "frontend/backend/tests/p0f.test.mjs",
@@ -504,8 +504,8 @@
     },
     {
       "path": "frontend/backend/tests/pastel-api.test.mjs",
-      "size": 20179,
-      "sha256": "547504f51b22fa0b7fff19d219f8b0dc6f44e87cc6096889ec971e0edd3cbd6b"
+      "size": 20175,
+      "sha256": "18a0e9a156bd9d7ba2b8efc09fd922744b884078561dd7ee1e6e7a8700f8589c"
     },
     {
       "path": "frontend/backend/tests/pastel-export.test.mjs",
@@ -519,8 +519,8 @@
     },
     {
       "path": "frontend/backend/tests/reception.test.mjs",
-      "size": 22576,
-      "sha256": "3bbe809679af8100a4bf3a7f909d60fda1cc1e0f5156f2a40a6de2d883dbaf0e"
+      "size": 23576,
+      "sha256": "074ed0de75c25210921311c6d26c4a5a7dd14ae7c76b97fcfea6526a9034a304"
     },
     {
       "path": "frontend/backend/tests/reconciliation-migration.test.mjs",
@@ -534,8 +534,8 @@
     },
     {
       "path": "frontend/backend/tests/room-keys.test.mjs",
-      "size": 17576,
-      "sha256": "cd29ed13ecd62bdb910c609901ee293a7a2636935a0c59557d180516f114ac04"
+      "size": 17572,
+      "sha256": "15a354823fe14e9c4bcdbbad9a664437034183507e708680891c104644b495bd"
     },
     {
       "path": "frontend/backend/tests/shift-journals.test.mjs",
@@ -659,8 +659,8 @@
     },
     {
       "path": "frontend/e2e/workflows.spec.mjs",
-      "size": 22232,
-      "sha256": "3de4392bcaf4205c586f2bd0add32271cd753a50fec13aac2156bab822e4ccd0"
+      "size": 23068,
+      "sha256": "a3313966c7ad91889ace570956526c6166079e23c25f338377961819ec4897ce"
     },
     {
       "path": "frontend/eslint.config.js",
@@ -709,8 +709,8 @@
     },
     {
       "path": "frontend/src/App.jsx",
-      "size": 186560,
-      "sha256": "2e319b54e772d9034847fef86c22d5f56cf4dcb2a93cb6609bfd65f1e98ae98e"
+      "size": 186628,
+      "sha256": "b33e2d4016779e2fec93e3766b7fd95fcff48e74888eaa3ff3450e7a03bcfe14"
     },
     {
       "path": "frontend/src/assets/hero.png",
@@ -859,8 +859,8 @@
     },
     {
       "path": "frontend/tests/async-consistency.test.mjs",
-      "size": 31438,
-      "sha256": "80ebf6aec5fbdfd1d70baeb023583e6ed6eae789b4dca22f3686be79ba7ed661"
+      "size": 31434,
+      "sha256": "93025aec4ec799607f33ca07435e77de8e424b04f2e432f9e0edf5eef47e432d"
     },
     {
       "path": "frontend/tests/bounded-refresh.test.mjs",
@@ -960,7 +960,7 @@
     {
       "path": "lan-readiness-repairs/lan.spec.mjs",
       "size": 14940,
-      "sha256": "86739520278941976167128e942bf1dab6941ec43ad880f3ff1b0b24843dcbcd"
+      "sha256": "f3848616005f21866827069f9e5c5b477ba73aa3e329b4bc4767812e621a57ed"
     },
     {
       "path": "lan-readiness-repairs/playwright.config.mjs",
@@ -1015,7 +1015,7 @@
     {
       "path": "tools/ci/browser-test-catalog.json",
       "size": 16408,
-      "sha256": "014de8efe3c3aa36300ab662d5886d452997076d29f81f2df596e010312fe160"
+      "sha256": "1090bcdf8af34923302fc9646e4e63d96786298302b7cf9af8c4b589657ce7ce"
     },
     {
       "path": "tools/ci/diagnostics.mjs",
@@ -1224,8 +1224,8 @@
     },
     {
       "path": "tools/staging-smoke.mjs",
-      "size": 9233,
-      "sha256": "e70043815754a05b83950f80b4ef54e3e1636c4af6b6b84926e4f2d2b5f38b7f"
+      "size": 9253,
+      "sha256": "2ef0358216dbd82f4a2d0400d8e9ea85d983c8c8e0fcfd3370dccf1852d82a3b"
     },
     {
       "path": "tools/wal-backup-test.mjs",

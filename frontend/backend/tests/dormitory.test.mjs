@@ -116,7 +116,17 @@ test('five overlapping beds stay independently payable, scannable and cleanable 
     const amount = index + 1;
     for (const paymentAmount of [amount,20 - amount]) {
       const payment = expectStatus(await post('/payments',{bookingId:booking.id,amount:paymentAmount,method:'cash',idempotencyKey:randomUUID()},matron),201);
-      if (payment.status === 'pending') expectStatus(await post(`/payments/${payment.paymentId}/verify`,{status:'verified'}),200);
+      assert.equal(payment.status,'pending','Matron recording must still require explicit verification');
+      expectStatus(await post(`/payments/${payment.paymentId}/verify`,{status:'verified'},matron),200);
+      const approved = db.prepare('SELECT status,verified_by_user_id,verified_at FROM payments WHERE id=?').get(payment.paymentId);
+      assert.equal(approved.status,'verified');
+      assert.equal(approved.verified_by_user_id,2);
+      const approval = db.prepare("SELECT actor_user_id,details FROM audit_logs WHERE action='payment-verified' AND entity_id=?").get(payment.paymentId);
+      assert.equal(approval.actor_user_id,2);
+      assert.equal(JSON.parse(approval.details).approvingRole,'matron');
+      assert.equal(JSON.parse(approval.details).approvedAt,approved.verified_at);
+      expectStatus(await post(`/payments/${payment.paymentId}/verify`,{status:'verified'},matron),400);
+      assert.equal(db.prepare('SELECT count(*) AS n FROM receipts WHERE payment_id=?').get(payment.paymentId).n,1);
       const receipt = expectStatus(await request('/receipts/' + payment.paymentId,{token:matron}),200).receipt;
       assert.equal(receipt.bookingId,booking.id);
       assert.equal(receipt.amount,paymentAmount);

@@ -828,7 +828,7 @@ function Application({invalidateSession}) {
       if(updateDraft){setReceiptView(null);setPaymentForm(p => ({ ...p, amount: "", reference: "" }));}
       const paymentStatus=res.voidedAt?'voided':res.status;
       const feedback=paymentStatus==='pending'
-        ? `Payment #${res.paymentId} ${res.duplicate?'remains pending':'recorded as pending'} — manager verification required before check-in.`
+        ? `Payment #${res.paymentId} ${res.duplicate?'remains pending':'recorded as pending'} — staff verification required before check-in.`
         : ['verified','rejected','voided'].includes(paymentStatus)
           ? `Payment #${res.paymentId} is already ${paymentStatus}.`
           : `Payment #${res.paymentId} was saved. Refresh payments to confirm its status.`;
@@ -1194,7 +1194,7 @@ function Application({invalidateSession}) {
                              <button type="button" className="btn btn-xs btn-secondary" onClick={() => { setReceiptLookup(String(p.id)); lookupReceipt(String(p.id)); }}>Receipt</button>
                            )}
 
-                           {user?.role === "manager" && p.status === "pending" && !p.voidedAt && <><button type="button" className="btn btn-xs btn-primary" onClick={()=>verifyPayment(p.id,"verified")}>Verify</button><button type="button" className="btn btn-xs btn-secondary" onClick={()=>verifyPayment(p.id,"rejected")}>Reject</button></>}
+                           {["manager","matron"].includes(user?.role) && p.status === "pending" && !p.voidedAt && <><button type="button" className="btn btn-xs btn-primary" onClick={()=>verifyPayment(p.id,"verified")}>Verify</button><button type="button" className="btn btn-xs btn-secondary" onClick={()=>verifyPayment(p.id,"rejected")}>Reject</button></>}
                            {user?.role === "manager" && !p.voidedAt && <button type="button" className="btn btn-xs btn-danger" onClick={() => voidPayment(p.id)}>Void</button>}
                          </td>
                        </tr>
@@ -1604,8 +1604,8 @@ function Application({invalidateSession}) {
              {/* PENDING PAYMENTS + CREDIT EXCEPTION + POLICY */}
              <div className="operations-grid">
                <div className="operations-card">
-                 <h3>Verify Payments (manager)</h3>
-                 {user?.role !== "manager" && <p className="since-text">Manager login required to verify.</p>}
+                 <h3>Verify Payments (Manager / Matron)</h3>
+                 {!["manager","matron"].includes(user?.role) && <p className="since-text">Authorized staff login required to verify.</p>}
                  <div className="table-responsive">
                    <table className="data-table">
                      <thead><tr><th>ID</th><th>Booking</th><th>Amount</th><th>Method / reference</th><th>Status</th><th>Action</th></tr></thead>
@@ -1615,7 +1615,7 @@ function Application({invalidateSession}) {
                            <td>#{p.id}</td><td>#{p.bookingId}</td><td>{currencySymbol}{p.amount.toFixed(2)}</td>
                            <td>{p.method}<br />{p.reference || "No reference"}</td><td>{p.status}</td>
                            <td>
-                             {user?.role === "manager" ? (
+                             {["manager","matron"].includes(user?.role) ? (
                                <span style={{ display: "flex", gap: 6 }}>
                                  <button type="button" className="btn btn-xs btn-primary" onClick={() => verifyPayment(p.id, "verified")}>Verify</button>
                                  <button type="button" className="btn btn-xs btn-danger" onClick={() => verifyPayment(p.id, "rejected")}>Reject</button>

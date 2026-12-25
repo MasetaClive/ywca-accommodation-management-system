@@ -76,7 +76,7 @@ test('correct key cannot bypass payment verification; rejected keys leave select
   const payment = await api('/payments', { bookingId, amount: total, method: 'cash', idempotencyKey: 'room-key-pending-payment' }, matron);
   assert.equal(payment.status, 201); assert.equal(payment.body.status, 'pending');
   assert.equal((await api(`/bookings/${bookingId}/check-in`, { barcode: key.barcode }, matron)).status, 402);
-  assert.equal((await api(`/payments/${payment.body.paymentId}/verify`, { status: 'verified' }, matron)).status, 403);
+  assert.equal((await api(`/payments/${payment.body.paymentId}/verify`, { status: 'verified' }, '')).status, 401);
   assert.equal((await api(`/payments/${payment.body.paymentId}/verify`, { status: 'verified' })).status, 200);
   for (const barcode of [otherKey.barcode, generateRoomKeyBarcode(), 'invalid']) {
     const rejected = await api(`/bookings/${bookingId}/check-in`, { barcode }, matron);
