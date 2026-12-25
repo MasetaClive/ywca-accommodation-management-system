@@ -1014,8 +1014,8 @@
     },
     {
       "path": "tools/ci/browser-test-catalog.json",
-      "size": 16172,
-      "sha256": "e426b734d91025071e5a27aa56184bb2093c21581911380a3c482a5e825e1de6"
+      "size": 16408,
+      "sha256": "014de8efe3c3aa36300ab662d5886d452997076d29f81f2df596e010312fe160"
     },
     {
       "path": "tools/ci/diagnostics.mjs",
@@ -1030,7 +1030,7 @@
     {
       "path": "tools/ci/evidence.test.mjs",
       "size": 9468,
-      "sha256": "2448032a8775a7b52105cf02a19bb4a7d333ac99fa57b98123dae5bcd4498319"
+      "sha256": "ebefce05f34f5b311e42fc917e1b8adb24c861ecd436613d48ba726943016c25"
     },
     {
       "path": "tools/ci/Parse-Scripts.ps1",
