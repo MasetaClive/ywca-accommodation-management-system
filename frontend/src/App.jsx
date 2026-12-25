@@ -33,6 +33,19 @@ function formatDateTime(dateString) {
 }
 
 
+const availabilityKey = room => room.bedNumber == null ? String(room.id) : `${room.id}:${room.bedNumber}`;
+const bedLabel = booking => booking.bedNumber == null ? "" : ` · Bed ${booking.bedNumber}`;
+const isDormitory = type => ["dormitory","dorm"].includes(type.trim().toLowerCase());
+
+function BedStatusList({room, onClean}) {
+  if (!room.beds?.length) return null;
+  return <ul>{room.beds.map(bed => <li key={bed.number}>
+    Bed {bed.number} · {bed.status}
+    {bed.status === "cleaning" && room.isClean && <button type="button" className="btn btn-secondary btn-xs"
+      aria-label={`Mark room ${room.number} bed ${bed.number} cleaned`} onClick={() => onClean(room.id,bed.number)}>Mark cleaned</button>}
+  </li>)}</ul>;
+}
+
 export default function App(){
  const [sessionKey,setSessionKey]=useState(0);
  return <Application key={sessionKey} invalidateSession={()=>{localStorage.removeItem('token');localStorage.removeItem('user');setSessionKey(key=>key+1);}}/>;
@@ -241,7 +254,7 @@ function Application({invalidateSession}) {
   }, [user]);
 
   const rooms = dashboard.rooms;
-  const selectedRoom = availRooms.find(r => String(r.id) === String(bookingForm.roomId));
+  const selectedRoom = availRooms.find(r => availabilityKey(r) === bookingForm.roomId);
   const billableNights = Math.ceil((new Date(availQuery.end) - new Date(availQuery.start)) / 86400000);
   const currentBooking = dashboard.bookings.find(b => b.id === Number(paymentForm.bookingId));
   const admission=checkInAvailability(currentBooking,serverTimeEstimate(serverClock,performance.now()));
@@ -491,7 +504,7 @@ function Application({invalidateSession}) {
       const data=await apiRequest(`/availability?start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}`,{signal:controller.signal});
       if(!isCurrent())return false;
       setAvailRooms(data.rooms||[]);setAvailabilityError("");
-      setBookingForm(p=>({...p,expectedNights:data.nights,roomId:(data.rooms||[]).some(room=>String(room.id)===String(p.roomId))?p.roomId:""}));return true;
+      setBookingForm(p=>({...p,expectedNights:data.nights,roomId:(data.rooms||[]).some(room=>availabilityKey(room)===p.roomId)?p.roomId:""}));return true;
     }catch(error){if(isCurrent()&&(timedOut||error.name!=='AbortError'))setAvailabilityError(timedOut?'Availability refresh timed out. Check the connection and refresh again.':error.message);return false;}
     finally{clearTimeout(deadline);if(isCurrent())setAvailabilityLoading(false);if(availabilityFlight.current?.sequence===sequence)availabilityFlight.current=null;}})();
     availabilityFlight.current={signature,controller,sequence,promise};return promise;
@@ -699,7 +712,7 @@ function Application({invalidateSession}) {
      const operation=mutationTicket('createBooking',['bookingForm', 'availQuery', 'customerType', 'companyId', 'paymentForm']);
     try {
        setError("");operation.claim();
-       const roomId = Number(bookingForm.roomId);
+       const roomId = selectedRoom?.id;
        if (!bookingForm.roomId || !Number.isInteger(roomId) || roomId <= 0) {
          throw new Error("Choose an available room first.");
        }
@@ -710,6 +723,7 @@ function Application({invalidateSession}) {
        }
        const payload = {
          roomId,
+         ...(selectedRoom.bedNumber != null ? {bedNumber:selectedRoom.bedNumber} : {}),
          expectedNights: nights,
          source: bookingForm.source,
          checkInExpectedAt: new Date(availQuery.start).toISOString(),
@@ -772,11 +786,11 @@ function Application({invalidateSession}) {
     }
   }
 
-  async function markRoomCleaned(roomId) {
-    const operation=mutationTicket('markRoomCleaned'+':'+roomId,[]);
+  async function markRoomCleaned(roomId, bedNumber) {
+    const operation=mutationTicket('markRoomCleaned'+':'+roomId+':'+(bedNumber ?? ''),[]);
     try {
-      await apiRequest(`/rooms/${roomId}/mark-cleaned`, { method: "POST" }); if(!operation.active())return;
-      operation.saved("Room marked as cleaned.");
+      await apiRequest(`/rooms/${roomId}/mark-cleaned`, { method: "POST", ...(bedNumber != null ? {body:JSON.stringify({bedNumber})} : {}) }); if(!operation.active())return;
+      operation.saved(bedNumber == null ? "Room marked as cleaned." : "Bed marked as cleaned.");
       await loadDashboard(undefined,{operationSaved:true,errorGeneration:operation.owner});
       setAvailabilityRevision(p => p + 1);
     } catch (requestError) {
@@ -1039,6 +1053,8 @@ function Application({invalidateSession}) {
     setRoomFormError("");
     const operation=mutationTicket('submitRoomForm',['roomForm', 'roomFormMode', 'roomFormOpen']);
     try {
+      if (isDormitory(roomForm.bedType) && (roomForm.bedCount == null || roomForm.bedCount === "" || roomForm.bedPrice == null || roomForm.bedPrice === ""))
+        throw new Error("Enter the number of beds and nightly price for this dormitory.");
       if (roomFormMode === "create") {
         await apiRequest("/admin/rooms", {
           method: "POST",
@@ -1047,6 +1063,7 @@ function Application({invalidateSession}) {
             bedType: roomForm.bedType,
             status: roomForm.status,
             is_under_maintenance: roomForm.maintenance ? 1 : 0,
+            ...(isDormitory(roomForm.bedType) ? {bedCount:Number(roomForm.bedCount),bedPrice:Number(roomForm.bedPrice)} : {}),
           }),
         }); if(!operation.active())return;
         operation.saved("Physical room registered.");
@@ -1058,6 +1075,7 @@ function Application({invalidateSession}) {
             bedType: roomForm.bedType,
             status: roomForm.status,
             is_under_maintenance: roomForm.maintenance ? 1 : 0,
+            ...(isDormitory(roomForm.bedType) ? {bedCount:Number(roomForm.bedCount),bedPrice:Number(roomForm.bedPrice)} : {}),
           }),
         }); if(!operation.active())return;
         operation.saved("Room configuration updated.");
@@ -1448,7 +1466,7 @@ function Application({invalidateSession}) {
               {availabilityError && <p className="workflow-error" role="alert">{availabilityError}</p>}
               {!availabilityLoading && !availabilityError && !availRooms.length && <p>No rooms available for this interval.</p>}
               <div className="table-responsive"><table className="data-table available-table"><thead><tr><th>Room / type</th><th>Rate</th><th>Total</th><th><span className="sr-only">Select room</span></th></tr></thead><tbody>
-                {availRooms.map(room=><tr key={room.id} className={String(room.id)===String(bookingForm.roomId)?'room-selected':''}><td><strong>Room {room.number}</strong><small className="cell-secondary">{room.bedType}</small><span className="status-pill status-vacant">Ready</span></td><td>{currencySymbol}{Number(room.price).toFixed(2)}<small className="cell-secondary">per night</small></td><td>{currencySymbol}{Number(room.total).toFixed(2)}</td><td><button type="button" className="btn btn-secondary btn-xs" aria-label={'Select room '+room.number} aria-pressed={String(room.id)===String(bookingForm.roomId)} onClick={()=>setBookingForm(p=>({...p,roomId:String(room.id)}))}>{String(room.id)===String(bookingForm.roomId)?'Selected':'Select'}</button></td></tr>)}
+                {availRooms.map(room=><tr key={availabilityKey(room)} className={availabilityKey(room)===bookingForm.roomId?'room-selected':''}><td><strong>Room {room.number}{bedLabel(room)}</strong><small className="cell-secondary">{room.bedType}</small><span className="status-pill status-vacant">Ready</span></td><td>{currencySymbol}{Number(room.price).toFixed(2)}<small className="cell-secondary">per night</small></td><td>{currencySymbol}{Number(room.total).toFixed(2)}</td><td><button type="button" className="btn btn-secondary btn-xs" aria-label={'Select room '+room.number+bedLabel(room)} aria-pressed={availabilityKey(room)===bookingForm.roomId} onClick={()=>setBookingForm(p=>({...p,roomId:availabilityKey(room)}))}>{availabilityKey(room)===bookingForm.roomId?'Selected':'Select'}</button></td></tr>)}
               </tbody></table></div>
             </section>
             <section className="operations-card" aria-labelledby="customer-heading">
@@ -1492,7 +1510,7 @@ function Application({invalidateSession}) {
               <h2 id="booking-heading">3. Book a room</h2>
               {customerType==='company' && <p><strong>Paying company:</strong> {clients.find(c=>String(c.id)===String(companyId))?.name||'Select a company above.'}</p>}
               <p><strong>Customer:</strong> {bookingForm.guestName || "Select or register a customer above."}</p>
-              <p><strong>Room:</strong> {selectedRoom ? "Room " + selectedRoom.number + " — " + selectedRoom.bedType : "Select an available room above."}</p>
+              <p><strong>Room:</strong> {selectedRoom ? "Room " + selectedRoom.number + bedLabel(selectedRoom) + " — " + selectedRoom.bedType : "Select an available room above."}</p>
               <p><strong>Check-in:</strong> {formatDateTime(availQuery.start)} · <strong>Check-out:</strong> {formatDateTime(availQuery.end)}</p>
               {selectedRoom && <p>Rate: {currencySymbol}{Number(selectedRoom.price).toFixed(2)} / night · Duration: {((new Date(availQuery.end) - new Date(availQuery.start)) / 3600000).toFixed(1)} hours · {billableNights} billable night(s) · <strong>Total: {currencySymbol}{Number(selectedRoom.total).toFixed(2)}</strong></p>}
               <button type="button" className="btn btn-primary" disabled={creatingBooking || availabilityLoading || !!availabilityError} onClick={createBooking}>{creatingBooking ? "Saving…" : "Save booking"}</button>
@@ -1531,7 +1549,7 @@ function Application({invalidateSession}) {
                      <option value="">-- Select Active Booking --</option>
                      {bookings.filter((b) => b.status === "expected" || b.status === "checked-in").map((booking) => (
                        <option key={booking.id} value={booking.id}>
-                         {booking.bookingNumber || `#${booking.id}`} - {booking.guestName} (Room {roomById[booking.roomId]?.number ?? "N/A"})
+                         {booking.bookingNumber || `#${booking.id}`} - {booking.guestName} (Room {roomById[booking.roomId]?.number ?? "N/A"}{bedLabel(booking)})
                        </option>
                      ))}
                    </select>
@@ -1636,17 +1654,19 @@ function Application({invalidateSession}) {
 
               <p><strong>Selected booking:</strong> {currentBooking?.bookingNumber || "Select a booking in section 4."}</p>
               <p>Verified: {currencySymbol}{Number(currentBooking?.verifiedPaid || 0).toFixed(2)} / Required: {currencySymbol}{Number(currentBooking?.requiredAmount || 0).toFixed(2)}{currentBooking?.hasException ? " · Authorized credit exception" : ""}</p>
-              <button type="button" className="btn btn-primary" disabled={!canCheckIn || checkingIn} onClick={() => setScanTarget({ bookingId: Number(paymentForm.bookingId), direction: "in", roomNumber: roomById[currentBooking.roomId]?.number, guestName: currentBooking.guestName })}>{checkingIn ? "Checking in…" : "Check in selected booking"}</button>
+              <button type="button" className="btn btn-primary" disabled={!canCheckIn || checkingIn} onClick={() => setScanTarget({ bookingId: Number(paymentForm.bookingId), direction: "in", roomNumber: roomById[currentBooking.roomId]?.number, bedNumber:currentBooking.bedNumber, guestName: currentBooking.guestName })}>{checkingIn ? "Checking in…" : "Check in selected booking"}</button>
               {currentBooking && !canCheckIn && <p className="since-text">{currentBooking.status !== "expected" ? "This booking is " + currentBooking.status + "." : !admission.allowed ? admission.message : "Verified payment requirement must be met, or a manager must approve a credit exception."}</p>}
               <details><summary>Current stays and room readiness</summary><div className="operations-grid">
-                {bookings.filter(b => b.status === "checked-in").map(b => <div className="operations-card" key={b.id}><p>{b.bookingNumber} · {b.guestName} · Room {roomById[b.roomId]?.number}</p><button type="button" className="btn btn-secondary" onClick={() => setScanTarget({ bookingId: b.id, direction: "out", roomNumber: roomById[b.roomId]?.number, guestName: b.guestName })}>Check out</button></div>)}
+                {bookings.filter(b => b.status === "checked-in").map(b => <div className="operations-card" key={b.id}><p>{b.bookingNumber} · {b.guestName} · Room {roomById[b.roomId]?.number}{bedLabel(b)}</p><button type="button" className="btn btn-secondary" onClick={() => setScanTarget({ bookingId: b.id, direction: "out", roomNumber: roomById[b.roomId]?.number, bedNumber:b.bedNumber, guestName: b.guestName })}>Check out</button></div>)}
+                {rooms.filter(r => r.beds?.some(bed => bed.status === "cleaning") && r.isClean).map(room =>
+                  <div className="operations-card" key={room.id}><p>Room {room.number}</p><BedStatusList room={room} onClean={markRoomCleaned}/></div>)}
                 {rooms.filter(r => !r.isClean).map(r => <div className="operations-card" key={r.id}><p>Room {r.number} — awaiting cleaning</p><button type="button" className="btn btn-secondary" onClick={() => markRoomCleaned(r.id)}>Mark cleaned</button></div>)}
               </div></details>
             </section>
           </div>
         )}
         {activeTab==='payments' && <div className="view-content payments-page"><div className="section-header"><p>Search transactions, verify payments and retrieve existing receipts.</p><button type="button" className="btn btn-primary" onClick={()=>{setActiveTab('dashboard');requestAnimationFrame(()=>document.getElementById('payment-heading')?.scrollIntoView({block:'start'}));}}>Record a payment</button></div>{paymentHistoryPanel}{receiptLookupPanel}</div>}
-        {activeTab==='rooms' && <div className="view-content"><section className="operations-card"><h2>Room directory</h2><p>Booking and housekeeping actions determine room readiness.</p><label className="search-field" htmlFor="staff-room-search">Search rooms<input id="staff-room-search" placeholder="Room, type or status" value={roomSearch} onChange={e=>setRoomSearch(e.target.value)}/></label><div className="table-responsive"><table className="data-table"><thead><tr><th>Room</th><th>Type</th><th>Status</th><th>Readiness</th><th>Actions</th></tr></thead><tbody>{visibleRooms.map(room=><tr key={room.id}><td><strong>Room {room.number}</strong></td><td>{room.bedType}</td><td><span className={'status-pill status-'+room.status.replaceAll(' ','-')}>{room.status}</span></td><td>{room.maintenance?'Under maintenance':room.isClean?'Clean':'Awaiting cleaning'}</td><td>{!room.isClean && <button type="button" className="btn btn-secondary btn-xs" onClick={()=>markRoomCleaned(room.id)}>Mark cleaned</button>}</td></tr>)}{!visibleRooms.length&&<tr><td colSpan="5">No rooms match your search.</td></tr>}</tbody></table></div></section></div>}
+        {activeTab==='rooms' && <div className="view-content"><section className="operations-card"><h2>Room directory</h2><p>Booking and housekeeping actions determine room readiness.</p><label className="search-field" htmlFor="staff-room-search">Search rooms<input id="staff-room-search" placeholder="Room, type or status" value={roomSearch} onChange={e=>setRoomSearch(e.target.value)}/></label><div className="table-responsive"><table className="data-table"><thead><tr><th>Room</th><th>Type</th><th>Status</th><th>Readiness</th><th>Actions</th></tr></thead><tbody>{visibleRooms.map(room=><tr key={room.id}><td><strong>Room {room.number}</strong></td><td>{room.bedType}</td><td><span className={'status-pill status-'+room.status.replaceAll(' ','-')}>{room.status}</span></td><td>{room.maintenance?'Under maintenance':room.isClean?'Clean':'Awaiting cleaning'}<BedStatusList room={room} onClean={markRoomCleaned}/></td><td>{!room.isClean && <button type="button" className="btn btn-secondary btn-xs" onClick={()=>markRoomCleaned(room.id)}>Mark cleaned</button>}</td></tr>)}{!visibleRooms.length&&<tr><td colSpan="5">No rooms match your search.</td></tr>}</tbody></table></div></section></div>}
         {/* VIEW: CLIENT PROFILES */}
          {activeTab === "members" && (
           <div className="view-content">
@@ -2159,7 +2179,7 @@ function Application({invalidateSession}) {
                                     type="button"
                                     className="btn btn-secondary btn-xs"
                                     onClick={() => {
-                                      setRoomForm({ id: pRoom.id, number: pRoom.number, bedType: pRoom.bedType, status: pRoom.status, maintenance:pRoom.maintenance, locked:Boolean(pRoom.activeBookingCount || pRoom.status === "occupied" || pRoom.status === "check-in expected") });
+                                      setRoomForm({ id: pRoom.id, number: pRoom.number, bedType: pRoom.bedType, status: pRoom.status, maintenance:pRoom.maintenance, bedCount:pRoom.bedCount, bedPrice:pRoom.bedPrice, locked:Boolean(pRoom.activeBookingCount || pRoom.status === "occupied" || pRoom.status === "check-in expected") });
                                       setRoomFormMode("edit");
                                       setRoomFormError("");
                                       setRoomFormOpen(true);
@@ -2681,6 +2701,15 @@ function Application({invalidateSession}) {
                 </select>
               </div>
               <div className="form-group">
+                {isDormitory(roomForm.bedType) && <>
+                  <label htmlFor="dormitory-bed-count">Number of beds</label>
+                  <input id="dormitory-bed-count" type="number" min="1" max="100" required
+                    value={roomForm.bedCount ?? ""} disabled={roomForm.locked && roomForm.bedCount != null}
+                    onChange={event => setRoomForm(prev => ({...prev,bedCount:event.target.value}))}/>
+                  <label htmlFor="dormitory-bed-price">Nightly price per bed</label>
+                  <input id="dormitory-bed-price" type="number" min="0" max="1000000" step="0.01" required
+                    value={roomForm.bedPrice ?? ""} onChange={event => setRoomForm(prev => ({...prev,bedPrice:event.target.value}))}/>
+                </>}
                 <p>Current status: <strong>{roomForm.status}</strong>. Booking and housekeeping actions set this status.</p>
                 <label htmlFor="room-maintenance"><input id="room-maintenance" type="checkbox" checked={!!roomForm.maintenance}
                   disabled={roomForm.locked && !roomForm.maintenance}

@@ -172,6 +172,23 @@ export function initializeDatabase(env) {
     if (!columns.has("cancelled_at")) db.exec("ALTER TABLE bookings ADD COLUMN cancelled_at TEXT");
     if (!columns.has("booking_revision")) db.exec("ALTER TABLE bookings ADD COLUMN booking_revision INTEGER NOT NULL DEFAULT 0");
   });
+  runInTransaction(() => {
+    const rooms = new Set(db.prepare("PRAGMA table_info(rooms)").all().map(column => column.name));
+    if (!rooms.has("dormitory_bed_count"))
+      db.exec("ALTER TABLE rooms ADD COLUMN dormitory_bed_count INTEGER CHECK (dormitory_bed_count BETWEEN 1 AND 100)");
+    if (!rooms.has("dormitory_bed_price"))
+      db.exec("ALTER TABLE rooms ADD COLUMN dormitory_bed_price REAL CHECK (dormitory_bed_price >= 0)");
+    const bookings = new Set(db.prepare("PRAGMA table_info(bookings)").all().map(column => column.name));
+    if (!bookings.has("bed_number"))
+      db.exec("ALTER TABLE bookings ADD COLUMN bed_number INTEGER CHECK (bed_number > 0)");
+    db.exec(`CREATE TABLE IF NOT EXISTS dormitory_bed_cleaning (
+      room_id INTEGER NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+      bed_number INTEGER NOT NULL CHECK (bed_number > 0),
+      PRIMARY KEY (room_id, bed_number)
+    )`);
+    db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_occupied_dormitory_bed ON bookings(room_id, bed_number)
+      WHERE bed_number IS NOT NULL AND status='checked-in'`);
+  });
   addColumn("payments", "status TEXT NOT NULL DEFAULT 'pending'");
   addColumn("payments", "verified_by_user_id INTEGER REFERENCES users(id)");
   addColumn("payments", "verified_at TEXT");
@@ -367,4 +384,3 @@ function seedSettings() {
   ensure("payment_deposit_fixed", "0");
   ensure("accepted_methods", JSON.stringify(["cash", "card", "bank_transfer", "mobile_money"]));
 }
-

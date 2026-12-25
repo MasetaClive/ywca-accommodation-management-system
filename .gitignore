@@ -105,6 +105,7 @@
 !/frontend/backend/tests/p0.test.mjs
 !/frontend/backend/tests/p0f.test.mjs
 !/frontend/backend/tests/pastel-accounting.test.mjs
+!/frontend/backend/tests/dormitory.test.mjs
 !/frontend/backend/tests/pastel-api.test.mjs
 !/frontend/backend/tests/pastel-export.test.mjs
 !/frontend/backend/tests/pre-barcode-checkout.test.mjs
