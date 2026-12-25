@@ -881,8 +881,8 @@ app.post("/api/payments", requireRole(["manager", "matron"]), (req, res) => {
   }
 });
 
-// Manager-only verification: frontend cannot self-verify
-app.post("/api/payments/:id/verify", requireRole(["manager"]), (req, res) => {
+// Authorized staff verification: recording a payment never self-verifies it.
+app.post("/api/payments/:id/verify", requireRole(["manager", "matron"]), (req, res) => {
   const parsed = verifyPaymentSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ message: "Invalid verification payload." });
   const pid = Number(req.params.id);
@@ -897,7 +897,7 @@ app.post("/api/payments/:id/verify", requireRole(["manager"]), (req, res) => {
     if (current.status !== "pending" || current.voided_at) throw Object.assign(new Error("Payment is no longer pending."), { status: 409 });
     db.prepare("UPDATE payments SET status = ?, verified_by_user_id = ?, verified_at = ? WHERE id = ?").run(parsed.data.status, req.user.sub, now, pid);
     if (parsed.data.status === "verified") receiptNumber = ensureReceipt(pid, pay.booking_id, req.user.sub).receipt_number;
-    audit(req.user.sub, `payment-${parsed.data.status}`, "payment", pid, { bookingId: pay.booking_id });
+    audit(req.user.sub, `payment-${parsed.data.status}`, "payment", pid, { bookingId: pay.booking_id, approvingRole: req.user.role, approvedAt: now });
   });
   } catch (err) { return res.status(err.status || 500).json({ message: err.message }); }
   return res.json({ message: `Payment ${parsed.data.status}.`, receiptNumber });
