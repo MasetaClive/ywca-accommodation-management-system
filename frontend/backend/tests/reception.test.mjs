@@ -124,14 +124,19 @@ test('electronic reference validation, pending acknowledgment, permissions, rece
   assert.equal(ack.body.kind, 'acknowledgment'); assert.equal(ack.body.receipt.paymentStatus, 'pending');
   assert.equal(ack.body.receipt.receiptNumber, undefined);
   assert.equal((await api('/receipts/' + pay.body.paymentId)).status, 404);
-  assert.equal((await api('/payments/' + pay.body.paymentId + '/verify', { status: 'verified' }, matron)).status, 403);
-  const v = await api('/payments/' + pay.body.paymentId + '/verify', { status: 'verified' });
+  assert.equal((await api('/payments/' + pay.body.paymentId + '/verify', { status: 'verified' }, '')).status, 401);
+  assert.equal((await api('/payments/' + pay.body.paymentId + '/verify', { status: 'verified' }, 'invalid-token')).status,401);
+  const v = await api('/payments/' + pay.body.paymentId + '/verify', { status: 'verified' }, matron);
   assert.equal(v.status, 200); assert.match(v.body.receiptNumber, /^RCP-\d{4}-\d{6}$/);
+  const approved=db.prepare('SELECT verified_by_user_id,verified_at FROM payments WHERE id=?').get(pay.body.paymentId);assert.equal(approved.verified_by_user_id,2);assert.ok(Number.isFinite(Date.parse(approved.verified_at)));
+  const event=db.prepare("SELECT actor_user_id,details FROM audit_logs WHERE action='payment-verified' AND entity_id=? ORDER BY id DESC LIMIT 1").get(pay.body.paymentId);assert.equal(event.actor_user_id,2);assert.equal(JSON.parse(event.details).approvingRole,'matron');assert.equal(JSON.parse(event.details).approvedAt,approved.verified_at);
+  const countBeforeDuplicate=db.prepare('SELECT COUNT(*) n FROM receipts WHERE payment_id=?').get(pay.body.paymentId).n;assert.equal(countBeforeDuplicate,1);
   assert.equal((await api('/payments/' + pay.body.paymentId + '/verify', { status: 'verified' })).status, 400);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM receipts WHERE payment_id=?').get(pay.body.paymentId).n,countBeforeDuplicate);
   assert.equal((await api('/bookings/' + bookingId + '/check-in', {}, matron)).status, 402);
   const p2 = await api('/payments', { bookingId, amount: total / 2, method: 'bank_transfer', reference: 'TEST-BANK-POP', idempotencyKey: 'test-bank' }, matron);
   assert.equal(p2.status, 201);
-  await api('/payments/' + p2.body.paymentId + '/verify', { status: 'verified' });
+  await api('/payments/' + p2.body.paymentId + '/verify', { status: 'verified' }, matron);
   const receiptCount = db.prepare('SELECT COUNT(*) AS count FROM receipts').get().count;
   for (let i = 0; i < 2; i++) {
     const receipt = (await api('/receipts/' + pay.body.paymentId, undefined, matron)).body.receipt;

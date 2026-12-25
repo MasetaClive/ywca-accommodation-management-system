@@ -74,12 +74,12 @@ test('End of Shift browser totals, batch reservation duplicates, authorization a
 
 
 
-test('manager creates a synthetic staff account in browser; matron cannot create or verify',async({page})=>{
+test('manager creates staff; matron verifies payments but cannot create staff or void payments',async({page})=>{
  await login(page);await page.getByRole('button',{name:/Super Administrator/}).click();await page.getByRole('button',{name:/Staff Users/}).click();await page.getByRole('button',{name:/Add Staff User/}).click();
  await page.locator('#staffname-input').fill('Synthetic Browser Staff');await page.locator('#staffemail-input').fill('browser-staff@e2e.test');await page.locator('#staffpass-input').fill('Synthetic-Staff-4297!');await page.locator('#staffrole-select').selectOption('matron');
  await page.getByRole('button',{name:'Create Account',exact:true}).click();await expect(page.getByRole('row').filter({hasText:'browser-staff@e2e.test'})).toContainText('Active');
  await page.getByRole('button',{name:/Log Out/}).click();await expect(page.getByRole('heading',{name:'Sign In',exact:true})).toBeVisible();await login(page,'matron');expect((await api(page,'/admin/users',{name:'Forbidden Synthetic',email:'forbidden@e2e.test',password:'Synthetic-Forbidden-4297!',role:'manager'})).status).toBe(403);
- const payment=withDb(db=>db.prepare('SELECT id FROM payments ORDER BY id DESC LIMIT 1').get());expect((await api(page,'/payments/'+payment.id+'/verify',{status:'verified'})).status).toBe(403);
+ const payment=withDb(db=>db.prepare('SELECT id FROM payments ORDER BY id DESC LIMIT 1').get());expect((await api(page,'/payments/'+payment.id+'/void',{reason:'Unauthorized synthetic void'})).status).toBe(403);const bookingId=await book(page,150,1),pending=await api(page,'/payments',{bookingId,amount:50,method:'cash',reference:'MATRON-APPROVAL-UI',idempotencyKey:'matron-approval-ui'});expect(pending.status).toBe(201);await page.reload();await expect(page.getByRole('heading',{name:'1. Available rooms',exact:true})).toBeVisible();await page.getByRole('navigation').getByRole('button',{name:'Payments',exact:true}).click();const row=page.getByRole('row').filter({hasText:'MATRON-APPROVAL-UI'});await row.getByRole('button',{name:'Verify',exact:true}).click();await expect.poll(()=>withDb(db=>db.prepare('SELECT status FROM payments WHERE id=?').get(pending.body.paymentId).status)).toBe('verified');expect(withDb(db=>db.prepare('SELECT count(*) n FROM receipts WHERE payment_id=?').get(pending.body.paymentId).n)).toBe(1);
  const batch=withDb(db=>db.prepare('SELECT id FROM accounting_batches ORDER BY id DESC LIMIT 1').get()||{id:1});expect((await api(page,'/end-of-shift/batches/'+batch.id+'/authorize',{})).status).toBe(403);
 });
 test('security: protected origins are blocked and API data omits password hashes and signing secrets',async({page})=>{
