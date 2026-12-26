@@ -17,7 +17,7 @@ const now = Date.now();
 const start = new Date(now - 3600000).toISOString();
 const end = new Date(now + 22 * 3600000).toISOString();
 const interval = {checkInExpectedAt:start, checkOutExpectedAt:end};
-let child, db, manager, matron, roomId, privateRoom, typeId;
+let child, companion, fixtureEnv, db, manager, matron, roomId, privateRoom, typeId;
 const range = '/availability?' + new URLSearchParams({start,end});
 
 async function request(path, {body, token = manager, method = body === undefined ? 'GET' : 'POST'} = {}) {
@@ -44,7 +44,9 @@ before(async () => {
     ACCOMMO_ENABLE_ROOM_KEYS_SCHEMA:'1', ACCOMMO_ENABLE_STAFF_AUDIT_SCHEMA:'1',
     ACCOMMO_ENABLE_CUSTOMER_TYPES_SCHEMA:'1', JWT_SECRET:randomBytes(48).toString('hex')};
   assertIsolated(env);
-  child = spawn(process.execPath,['src/server.js'],{cwd:BACKEND_DIR,env,stdio:['ignore','pipe','pipe']});
+  fixtureEnv=env;
+  child = spawn(process.execPath,['--experimental-test-module-mocks','tests/helpers/room-type-race-worker.mjs'],{cwd:BACKEND_DIR,env,stdio:['ignore','pipe','pipe','ipc']});
+  child.kill=()=>{if(child.connected)child.send({type:'close-isolated-fixture'});return true;};
   let logs = '';
   child.stdout.on('data', chunk => logs += chunk);
   child.stderr.on('data', chunk => logs += chunk);
@@ -71,6 +73,7 @@ before(async () => {
 
 after(async () => {
   db?.close();
+  if(companion?.exitCode===null){const done=once(companion,'exit');companion.kill();await done;}
   if (child?.exitCode === null) {
     const done = once(child,'exit');
     child.kill();
@@ -199,4 +202,34 @@ test('legacy whole-room reservations block overlapping beds and retain whole-roo
   expectStatus(await book(3,'Blocked by whole-room cleaning',manager,legacyRoomId),409);
   expectStatus(await post(`/rooms/${legacyRoomId}/mark-cleaned`,{},matron),200);
   expectStatus(await book(3,'Available after legacy checkout',manager,legacyRoomId),201);
+});
+
+
+test('room-type rename revalidates dormitory configuration committed by another server before its write lock',async()=>{
+  const room=expectStatus(await post('/admin/rooms',{number:'Synthetic-Race',bedType:'dorm'}),201).id;
+  const type=db.prepare("SELECT id FROM room_types WHERE name='dorm'").get();assert.ok(type);
+  companion=spawn(process.execPath,['src/server.js'],{cwd:BACKEND_DIR,env:{...fixtureEnv,PORT:'4199'},stdio:['ignore','pipe','pipe']});
+  let output='';companion.stdout.on('data',d=>output+=d);companion.stderr.on('data',d=>output+=d);
+  for(let i=0;i<100;i++){if(companion.exitCode!==null)throw Error('Companion server failed');if(output.includes('"event":"listening"'))break;await new Promise(r=>setTimeout(r,100));}
+  assert.match(output,/"event":"listening"/);
+  const id=randomUUID();let committedStatus;
+  const completed=m=>{if(m?.type==='room-type-race-completed'&&m.id===id)committedStatus=m.status;};child.on('message',completed);
+  try{
+    await new Promise((resolve,reject)=>{const timer=setTimeout(()=>{child.off('message',listener);reject(Error('Race arm acknowledgement timed out'));},5000);function listener(m){if(m?.type==='room-type-race-armed'&&m.id===id){clearTimeout(timer);child.off('message',listener);resolve();}}child.on('message',listener);child.send({type:'arm-room-type-race',id,roomId:room,url:'http://127.0.0.1:4199/api/admin/rooms/'+room,token:manager,profile:{number:'Synthetic-Race',bedType:'dorm',bedCount:5,bedPrice:20}});});
+    const before=db.prepare("SELECT count(*) AS n FROM audit_logs WHERE action='update-room-type' AND entity_id=?").get(type.id).n;
+    const response=await request('/admin/room-types/'+type.id,{method:'PUT',body:{name:'Private-Race',price:99}});
+    assert.equal(committedStatus,200,'The independent HTTP writer must commit before the rename lock');
+    assert.equal(response.status,409,'A newly configured dormitory must not be renamed to a private type');
+    assert.equal(response.body.message,'Configured dormitory rooms must retain the Dormitory type.');
+    assert.deepEqual({...db.prepare('SELECT bed_type,dormitory_bed_count,dormitory_bed_price FROM rooms WHERE id=?').get(room)},{bed_type:'dorm',dormitory_bed_count:5,dormitory_bed_price:20});
+    assert.equal(db.prepare('SELECT name FROM room_types WHERE id=?').get(type.id).name,'dorm');
+    assert.equal(db.prepare("SELECT count(*) AS n FROM audit_logs WHERE action='update-room-type' AND entity_id=?").get(type.id).n,before);
+    expectStatus(await request('/admin/room-types/'+type.id,{method:'PUT',token:matron,body:{name:'dorm',price:99}}),403);
+    expectStatus(await request('/admin/room-types/'+type.id,{method:'PUT',token:'',body:{name:'dorm',price:99}}),401);
+    const missing=await request('/admin/room-types/999999',{method:'PUT',body:{name:'Missing-Type',price:99}});expectStatus(missing,404);assert.equal(missing.body.message,'Room type not found.');
+    const duplicate=await request('/admin/room-types/'+type.id,{method:'PUT',body:{name:'Dormitory',price:99}});expectStatus(duplicate,400);assert.deepEqual(duplicate.body.errors.name._errors,['Room type name already exists.']);
+    const success=await request('/admin/room-types/'+type.id,{method:'PUT',body:{name:'dorm',price:99}});expectStatus(success,200);assert.equal(success.body.message,'Room type updated.');
+    const event=db.prepare("SELECT actor_user_id,details FROM audit_logs WHERE action='update-room-type' AND entity_id=? ORDER BY id DESC LIMIT 1").get(type.id);assert.equal(event.actor_user_id,1);assert.equal(JSON.parse(event.details).old.name,'dorm');assert.deepEqual(JSON.parse(event.details).new,{name:'dorm',price:99});
+    assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(),[]);
+  }finally{child.off('message',completed);}
 });

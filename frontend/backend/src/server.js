@@ -1448,21 +1448,21 @@ adminRouter.put("/room-types/:id", (req, res) => {
     return res.status(400).json({ message: "Invalid room type update payload.",errors:parsed.error.format() });
   }
 
-  const roomType = db.prepare("SELECT id, name FROM room_types WHERE id = ?").get(roomTypeId);
-  if (!roomType) {
-    return res.status(404).json({ message: "Room type not found." });
-  }
+  const result = runInTransaction(() => {
+    const roomType = db.prepare("SELECT id, name FROM room_types WHERE id = ?").get(roomTypeId);
+    if (!roomType) {
+      return { status: 404, body: { message: "Room type not found." } };
+    }
 
-  const existing = db.prepare("SELECT id FROM room_types WHERE name = ? AND id != ?").get(parsed.data.name, roomTypeId);
-  if (existing) {
-    return res.status(400).json({ message: "Room type name already exists.",errors:{name:{_errors:["Room type name already exists."]}} });
-  }
+    const existing = db.prepare("SELECT id FROM room_types WHERE name = ? AND id != ?").get(parsed.data.name, roomTypeId);
+    if (existing) {
+      return { status: 400, body: { message: "Room type name already exists.",errors:{name:{_errors:["Room type name already exists."]}} } };
+    }
 
-  if (isDormitory(roomType.name) && !isDormitory(parsed.data.name) &&
-      db.prepare("SELECT 1 FROM rooms WHERE bed_type=? AND dormitory_bed_count IS NOT NULL").get(roomType.name))
-    return res.status(409).json({message:"Configured dormitory rooms must retain the Dormitory type."});
-  const now = new Date().toISOString();
-  runInTransaction(() => {
+    if (isDormitory(roomType.name) && !isDormitory(parsed.data.name) &&
+        db.prepare("SELECT 1 FROM rooms WHERE bed_type=? AND dormitory_bed_count IS NOT NULL").get(roomType.name))
+      return { status: 409, body: {message:"Configured dormitory rooms must retain the Dormitory type."} };
+    const now = new Date().toISOString();
     if (roomType.name !== parsed.data.name) {
       db.prepare("UPDATE rooms SET bed_type = ? WHERE bed_type = ?").run(parsed.data.name, roomType.name);
     }
@@ -1471,9 +1471,10 @@ adminRouter.put("/room-types/:id", (req, res) => {
     db.prepare(
       "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details, created_at) VALUES (?, ?, ?, ?, ?, ?)"
     ).run(req.user.sub, "update-room-type", "room_type", roomTypeId, JSON.stringify({ old: roomType, new: parsed.data }), now);
+    return { status: 200, body: { message: "Room type updated." } };
   });
 
-  return res.json({ message: "Room type updated." });
+  return res.status(result.status).json(result.body);
 });
 
 adminRouter.delete("/room-types/:id", (req, res) => {

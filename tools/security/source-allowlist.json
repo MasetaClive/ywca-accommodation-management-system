@@ -24,8 +24,8 @@
     },
     {
       "path": ".gitignore",
-      "size": 10653,
-      "sha256": "7b259f595cab19d69f6e40f89d4ba6627e2d204c5b3dfba0a09b8d52b9f29ff8"
+      "size": 10712,
+      "sha256": "db8846603bd42858bc7f75b709da3e8dd1d72ec11fb1e872122d862f97749020"
     },
     {
       "path": ".node-version",
@@ -344,8 +344,8 @@
     },
     {
       "path": "frontend/backend/src/server.js",
-      "size": 117313,
-      "sha256": "279ab2c208dc1961e5a7e902031b39ca9231a289f3c0f9bc650173d0cfe600c9"
+      "size": 117425,
+      "sha256": "3c94e5298bce61d7bdb22fa975f07200605623d1202ec1ce718f8778cc47bcb1"
     },
     {
       "path": "frontend/backend/src/sqlite-backup.js",
@@ -389,8 +389,8 @@
     },
     {
       "path": "frontend/backend/tests/dormitory.test.mjs",
-      "size": 13260,
-      "sha256": "1ead437b51899562a2e3a0b1603e160b474749f5680107a643d1c47e7a336aec"
+      "size": 17410,
+      "sha256": "d193c51126db908c5edbb6b495ebb31b6855182c12facc061d57895d8dfd7fd4"
     },
     {
       "path": "frontend/backend/tests/end-of-shift.test.mjs",
@@ -441,6 +441,11 @@
       "path": "frontend/backend/tests/helpers/room-key-fixtures.mjs",
       "size": 1514,
       "sha256": "4a93470d4aab482d59aeff4aff3efeffec6bd72397721586c7b32f2bcbddeb51"
+    },
+    {
+      "path": "frontend/backend/tests/helpers/room-type-race-worker.mjs",
+      "size": 1751,
+      "sha256": "31fe799efac7b7906d00869d0e7f4172dd5f940c5d5a127a5bcad0b85d8847cd"
     },
     {
       "path": "frontend/backend/tests/helpers/start-isolated.mjs",
@@ -1040,7 +1045,7 @@
     {
       "path": "tools/ci/policy.mjs",
       "size": 2298,
-      "sha256": "47ec8cc6c5e5a6c6f358cbd72854d22d50d3ad620be45bf504cace918581f45f"
+      "sha256": "76ef53e8eac4fb1a7a6063fdf2898e793b9a2f3a2db3bf6ad45e15ec1dc17358"
     },
     {
       "path": "tools/ci/policy.test.mjs",
