@@ -76,6 +76,7 @@ const loginSchema = z.object({
 });
 
 const bookingSchema = z.object({
+  bedNumber: z.number().int().min(1).max(100).optional(),
   roomId: z.number().int().positive(),
   guestName: z.string().trim().min(2).max(120).optional(),
   clientId: z.number().int().positive().optional(),
@@ -138,6 +139,8 @@ const roomSchema = z.object({
   status: z.enum(["vacant", "occupied", "check-in expected", "cleaning"]).optional(),
   is_under_maintenance: z.number().int().min(0).max(1).optional(),
   maintenance_note: z.string().trim().max(300).optional(),
+  bedCount: z.number().int().min(1).max(100).optional(),
+  bedPrice: z.number().min(0).max(1000000).optional(),
 });
 
 const settingsSchema = z.record(z.string(), z.string());
@@ -241,15 +244,31 @@ function bookingInterval(startValue, endValue, nightsValue) {
   return { start, end, nights: Math.ceil((end - start) / 86400000),
     checkIn: new Date(start).toISOString(), checkOut: new Date(end).toISOString() };
 }
-function assertRoomReady(roomId) {
-  const room = db.prepare("SELECT id, status, is_clean, is_under_maintenance FROM rooms WHERE id = ?").get(roomId);
+function isDormitory(type) {
+  return ["dormitory","dorm"].includes(type.trim().toLowerCase());
+}
+function dormitoryCapacity(room) {
+  return isDormitory(room.bed_type) ? room.dormitory_bed_count : null;
+}
+function assertRoomReady(roomId, bedNumber = null, excludeId = null) {
+  const room = db.prepare("SELECT id, bed_type, status, is_clean, is_under_maintenance, dormitory_bed_count, dormitory_bed_price FROM rooms WHERE id = ?").get(roomId);
   if (!room) throw Object.assign(new Error("Room not found."), { status: 404 });
-  if (room.status === "occupied" || activeRoomBookings(roomId).some(b => b.status === "checked-in")) throw Object.assign(new Error("Room is currently occupied."), { status: 409 });
+  const capacity = dormitoryCapacity(room);
+  if (bedNumber !== null && (!capacity || !Number.isInteger(bedNumber) || bedNumber < 1 || bedNumber > capacity))
+    throw Object.assign(new Error("Select a valid bed in this dormitory."), {status:400});
+  if (bedNumber === null && capacity && !excludeId)
+    throw Object.assign(new Error("Select an individual dormitory bed."), {status:400});
+  const stays = activeRoomBookings(roomId).filter(b => b.status === "checked-in" && b.id !== excludeId);
+  if ((room.status === "occupied" && !stays.length) || stays.some(b => bedNumber === null || b.bedNumber === null || b.bedNumber === bedNumber))
+    throw Object.assign(new Error("Room or bed is currently occupied."), {status:409});
+  if (bedNumber !== null && db.prepare("SELECT 1 FROM dormitory_bed_cleaning WHERE room_id=? AND bed_number=?").get(roomId,bedNumber))
+    throw Object.assign(new Error("Bed is awaiting cleaning."), {status:409});
   if (room.is_clean === 0 || room.status === "cleaning") throw Object.assign(new Error("Room is awaiting cleaning."), { status: 409 });
   if (Number(room.is_under_maintenance || 0) === 1) throw Object.assign(new Error("Room is under maintenance."), { status: 409 });
+  return room;
 }
 function activeRoomBookings(roomId) {
-  return db.prepare(`SELECT id,status FROM bookings WHERE room_id=? AND cancelled_at IS NULL
+  return db.prepare(`SELECT id,status,bed_number AS bedNumber FROM bookings WHERE room_id=? AND cancelled_at IS NULL
     AND status IN ('expected','checked-in') ORDER BY check_in_expected_at,id`).all(roomId);
 }
 function roomState(roomId) {
@@ -267,14 +286,31 @@ function syncRoomState(roomId) {
   db.prepare("UPDATE rooms SET status=?,current_booking_id=? WHERE id=?").run(state.status,state.currentBookingId,roomId);
   return state;
 }
-function hasOverlap(roomId, startMs, endMs, excludeId = null) {
-  const rows = db.prepare("SELECT id, check_in_expected_at, check_out_expected_at, expected_nights, status FROM bookings WHERE room_id = ? AND cancelled_at IS NULL AND status IN ('expected','checked-in')").all(roomId);
-  return rows.some((b) => {
-    if (excludeId && b.id === excludeId) return false;
+function bedStatuses(room) {
+  const capacity = dormitoryCapacity(room);
+  if (!capacity) return [];
+  const bookings = activeRoomBookings(room.id);
+  const cleaning = new Set(db.prepare("SELECT bed_number FROM dormitory_bed_cleaning WHERE room_id=?").all(room.id).map(row => row.bed_number));
+  return Array.from({length:capacity}, (_, index) => {
+    const number = index + 1;
+    const matches = bookings.filter(b => b.bedNumber === null || b.bedNumber === number);
+    const occupied = matches.some(b => b.status === "checked-in") || (room.status === "occupied" && !bookings.some(b => b.status === "checked-in"));
+    const status = occupied ? "occupied" : !room.is_clean || cleaning.has(number) ? "cleaning"
+      : matches.some(b => b.status === "expected") ? "reserved" : room.is_under_maintenance ? "maintenance" : "available";
+    return {number,status};
+  });
+}
+function overlappingBookings(roomId, startMs, endMs, excludeId = null) {
+  const rows = db.prepare("SELECT id, check_in_expected_at, check_out_expected_at, expected_nights, bed_number FROM bookings WHERE room_id = ? AND cancelled_at IS NULL AND status IN ('expected','checked-in')").all(roomId);
+  return rows.filter(b => {
+    if (b.id === excludeId) return false;
     const w = stayWindow(b.check_in_expected_at, b.expected_nights, b.check_out_expected_at);
     return !b.check_in_expected_at || !Number.isFinite(w.start) || !Number.isFinite(w.end) || w.end <= w.start ||
       (startMs < w.end && w.start < endMs); // checkout-day reuse allowed (end == start OK)
   });
+}
+function hasOverlap(roomId, startMs, endMs, excludeId = null, bedNumber = null) {
+  return overlappingBookings(roomId,startMs,endMs,excludeId).some(b => bedNumber === null || b.bed_number === null || b.bed_number === bedNumber);
 }
 function audit(userId, action, entity, entityId, details) {
   db.prepare("INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details, created_at) VALUES (?, ?, ?, ?, ?, ?)")
@@ -470,17 +506,21 @@ app.get("/api/dashboard", (req, res) => {
   const rooms = db
     .prepare(
       `SELECT r.id, r.number, r.bed_type AS bedType, r.status, r.is_clean AS isClean, r.current_booking_id AS currentBookingId,
-              r.is_under_maintenance AS maintenance, r.maintenance_note AS maintenanceNote, rt.price
+              r.is_under_maintenance AS maintenance, r.maintenance_note AS maintenanceNote, r.dormitory_bed_count AS bedCount, r.dormitory_bed_price AS bedPrice, rt.price
       FROM rooms r
       LEFT JOIN room_types rt ON r.bed_type = rt.name
       ORDER BY r.number`
     )
     .all()
-    .map((room) => ({ ...room, ...roomState(room.id) }));
+    .map(room => ({
+      ...room, ...roomState(room.id),
+      beds: bedStatuses({id:room.id,bed_type:room.bedType,dormitory_bed_count:room.bedCount,
+        status:room.status,is_clean:room.isClean,is_under_maintenance:room.maintenance}),
+    }));
 
   const bookings = db
     .prepare(
-      `SELECT b.id, b.booking_number AS bookingNumber, b.room_id AS roomId, b.guest_name AS guestName, b.source,
+      `SELECT b.id, b.booking_number AS bookingNumber, b.room_id AS roomId, b.bed_number AS bedNumber, b.guest_name AS guestName, b.source,
        b.expected_nights AS expectedNights, CASE WHEN b.cancelled_at IS NOT NULL THEN 'cancelled' ELSE b.status END AS status, b.total_amount AS totalAmount, b.required_amount AS requiredAmount,
        b.check_in_expected_at AS checkInExpectedAt, b.check_out_expected_at AS checkOutExpectedAt, b.checked_in_at AS checkedInAt, b.checked_out_at AS checkedOutAt, b.created_at AS createdAt,
        COALESCE((SELECT SUM(amount) FROM payments WHERE booking_id = b.id AND status = 'verified' AND voided_at IS NULL), 0) AS verifiedPaid,
@@ -530,12 +570,13 @@ app.post("/api/bookings", requireRole(["manager", "matron"]), (req, res) => {
       return res.status(400).json({ message: "Invalid booking payload.", details });
     }
 
+  const bedNumber = parsed.data.bedNumber ?? null;
   let win;
-  try { win = bookingInterval(parsed.data.checkInExpectedAt, parsed.data.checkOutExpectedAt, parsed.data.expectedNights); assertRoomReady(parsed.data.roomId); }
+  try { win = bookingInterval(parsed.data.checkInExpectedAt, parsed.data.checkOutExpectedAt, parsed.data.expectedNights); assertRoomReady(parsed.data.roomId, bedNumber); }
   catch (err) { return res.status(err.status || 400).json({ message: err.message }); }
   const now = new Date().toISOString();
   const checkInAt = win.checkIn;
-  if (hasOverlap(parsed.data.roomId, win.start, win.end)) {
+  if (hasOverlap(parsed.data.roomId, win.start, win.end, null, bedNumber)) {
     audit(req.user.sub, "booking-blocked-overlap", "room", parsed.data.roomId, {outcome:"blocked"});
     return res.status(409).json({ message: "Room already has an overlapping active booking for these dates." });
   }
@@ -550,8 +591,8 @@ app.post("/api/bookings", requireRole(["manager", "matron"]), (req, res) => {
   try {
     const bookingId = runInTransaction(() => {
       // BEGIN IMMEDIATE serializes concurrent writers; re-check readiness and overlap under the lock.
-      assertRoomReady(parsed.data.roomId);
-      if (hasOverlap(parsed.data.roomId, win.start, win.end)) {
+      const room = assertRoomReady(parsed.data.roomId, bedNumber);
+      if (hasOverlap(parsed.data.roomId, win.start, win.end, null, bedNumber)) {
         throw Object.assign(new Error("Room already has an overlapping active booking for these dates."), { status: 409 });
       }
       validateBookingParties(db,clientId,parsed.data.companyId);
@@ -575,16 +616,17 @@ app.post("/api/bookings", requireRole(["manager", "matron"]), (req, res) => {
       validateBookingParties(db,clientId,parsed.data.companyId);
       const bookingResult = (() => {
         const rt = db.prepare("SELECT price FROM room_types WHERE name = (SELECT bed_type FROM rooms WHERE id = ?)").get(parsed.data.roomId);
+        const rate = bedNumber === null ? Number(rt?.price || 0) : room.dormitory_bed_price;
         const policy = getPaymentPolicy();
-        const total = bookingTotals(Number(rt?.price || 0), win.nights);
+        const total = bookingTotals(rate, win.nights);
         const required = requiredFor(policy, total);
-        const snapshot = JSON.stringify({ mode: policy.mode, deposit_percent: policy.deposit_percent, deposit_fixed: policy.deposit_fixed, total, required, roomPrice: Number(rt?.price || 0) });
+        const snapshot = JSON.stringify({ mode: policy.mode, deposit_percent: policy.deposit_percent, deposit_fixed: policy.deposit_fixed, total, required, roomPrice: rate });
         const ins = db
           .prepare(
-            `INSERT INTO bookings (room_id, client_id, guest_name, source, expected_nights, status, check_in_expected_at, check_out_expected_at, created_by_user_id, created_at, total_amount, required_amount, policy_snapshot)
-             VALUES (?, ?, ?, ?, ?, 'expected', ?, ?, ?, ?, ?, ?, ?)`
+            `INSERT INTO bookings (room_id, client_id, guest_name, source, expected_nights, status, check_in_expected_at, check_out_expected_at, created_by_user_id, created_at, total_amount, required_amount, policy_snapshot, bed_number)
+             VALUES (?, ?, ?, ?, ?, 'expected', ?, ?, ?, ?, ?, ?, ?, ?)`
           )
-          .run(parsed.data.roomId, clientId, guestName, parsed.data.source, win.nights, checkInAt, win.checkOut, req.user.sub, now, total, required, snapshot);
+          .run(parsed.data.roomId, clientId, guestName, parsed.data.source, win.nights, checkInAt, win.checkOut, req.user.sub, now, total, required, snapshot, bedNumber);
         const bid = Number(ins.lastInsertRowid);
         if (parsed.data.companyId) db.prepare("UPDATE bookings SET company_id=? WHERE id=?").run(parsed.data.companyId,bid);
         const yr = now.slice(0, 4);
@@ -597,7 +639,7 @@ app.post("/api/bookings", requireRole(["manager", "matron"]), (req, res) => {
 
       db.prepare(
         "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details, created_at) VALUES (?, ?, ?, ?, ?, ?)"
-      ).run(req.user.sub, "create-booking", "booking", bookingResult.lastInsertRowid, JSON.stringify({ roomId:parsed.data.roomId,clientId,source:parsed.data.source }), now);
+      ).run(req.user.sub, "create-booking", "booking", bookingResult.lastInsertRowid, JSON.stringify({ roomId:parsed.data.roomId,bedNumber,clientId,source:parsed.data.source }), now);
 
       return Number(bookingResult.lastInsertRowid);
     });
@@ -621,7 +663,7 @@ const cancelBookingSchema = z.object({revision:bookingRevision,reason:z.string()
 function managementBooking(id) {
   if (!Number.isSafeInteger(id) || id <= 0) throw Object.assign(new Error("Invalid booking."), {status:400});
   const booking = db.prepare(`SELECT id, booking_number AS bookingNumber, status, cancelled_at AS cancelledAt,
-    room_id AS roomId, expected_nights AS nights, check_in_expected_at AS checkInExpectedAt,
+    room_id AS roomId, bed_number AS bedNumber, expected_nights AS nights, check_in_expected_at AS checkInExpectedAt,
     check_out_expected_at AS checkOutExpectedAt, total_amount AS total, required_amount AS required,
     policy_snapshot AS policySnapshot, booking_revision AS revision FROM bookings WHERE id=?`).get(id);
   if (!booking) throw Object.assign(new Error("Booking not found."), {status:404});
@@ -646,11 +688,15 @@ function quoteBookingAmendment(current, input) {
     throw Object.assign(new Error("This booking is no longer editable or has changed. Reload before trying again."), {status:409});
   }
   const win = bookingInterval(input.checkInExpectedAt, input.checkOutExpectedAt);
-  assertRoomReady(input.roomId);
-  if (hasOverlap(input.roomId, win.start, win.end, current.booking.id)) {
+  const {bedNumber} = current.booking;
+  if (bedNumber !== null && input.roomId !== current.booking.roomId)
+    roomConflict("An individual bed booking can only be amended within its assigned room.");
+  const sameRoom = input.roomId === current.booking.roomId;
+  const room = assertRoomReady(input.roomId, bedNumber, sameRoom ? current.booking.id : null);
+  if (hasOverlap(input.roomId, win.start, win.end, current.booking.id, bedNumber)) {
     throw Object.assign(new Error("Room already has an overlapping active booking for these dates."), {status:409});
   }
-  const rate = db.prepare("SELECT rt.price FROM rooms r JOIN room_types rt ON rt.name=r.bed_type WHERE r.id=?").get(input.roomId)?.price;
+  const rate = bedNumber !== null ? room.dormitory_bed_price : db.prepare("SELECT rt.price FROM rooms r JOIN room_types rt ON rt.name=r.bed_type WHERE r.id=?").get(input.roomId)?.price;
   let policy;
   try { policy = policySchema.parse(JSON.parse(current.booking.policySnapshot)); }
   catch { throw Object.assign(new Error("Saved pricing policy is unavailable. Ask a manager to review it."), {status:409}); }
@@ -734,17 +780,17 @@ app.post("/api/bookings/:id/check-in", requireRole(["manager", "matron"]), (req,
   let attemptedRoomId=booking.roomId;
   try {
     runInTransaction(() => {
-      const booking = db.prepare("SELECT status, cancelled_at, room_id AS roomId, total_amount AS total, required_amount AS required FROM bookings WHERE id = ?").get(bookingId);
+      const booking = db.prepare("SELECT status, cancelled_at, room_id AS roomId, bed_number AS bedNumber, total_amount AS total, required_amount AS required FROM bookings WHERE id = ?").get(bookingId);
       attemptedRoomId=booking.roomId;
       if (booking.status !== "expected" || booking.cancelled_at) throw Object.assign(new Error("Booking is not awaiting check-in."), { status: 409 });
-      assertRoomReady(booking.roomId);
+      assertRoomReady(booking.roomId, booking.bedNumber, bookingId);
       const self = db.prepare("SELECT check_in_expected_at, check_out_expected_at, expected_nights FROM bookings WHERE id = ?").get(bookingId);
       const w = stayWindow(self.check_in_expected_at, self.expected_nights, self.check_out_expected_at);
       if (!self.check_in_expected_at || !Number.isFinite(w.start) || !Number.isFinite(w.end) || w.end <= w.start) {
         throw Object.assign(new Error("Booking dates require review before check-in."),{status:409});
       }
       admissionPolicy.assert(w);
-      if (hasOverlap(booking.roomId, w.start, w.end, bookingId)) {
+      if (hasOverlap(booking.roomId, w.start, w.end, bookingId, booking.bedNumber)) {
         throw Object.assign(new Error("Conflicting active booking exists for this room/dates."), { status: 409 });
       }
       const paid = verifiedPaid(bookingId);
@@ -758,8 +804,8 @@ app.post("/api/bookings/:id/check-in", requireRole(["manager", "matron"]), (req,
       const now = new Date(admittedAt).toISOString();
       const before = roomState(booking.roomId);
       db.prepare("UPDATE bookings SET status = 'checked-in', checked_in_at = ? WHERE id = ?").run(now, bookingId);
-      db.prepare("UPDATE rooms SET status = 'occupied', is_clean = 1, current_booking_id = ? WHERE id = ?").run(bookingId, booking.roomId);
-      audit(req.user.sub, "check-in", "booking", bookingId, { paid, required, exception: Boolean(exc), roomKeyId, rooms:{before,after:roomState(booking.roomId)} });
+      syncRoomState(booking.roomId);
+      audit(req.user.sub, "check-in", "booking", bookingId, { paid, required, exception: Boolean(exc), roomKeyId, bedNumber:booking.bedNumber, rooms:{before,after:roomState(booking.roomId)} });
     });
   } catch (err) {
     return rejectBarcodeOperation(req,res,bookingId,attemptedRoomId,'check-in',err);
@@ -789,10 +835,10 @@ app.post("/api/bookings/:id/check-out", requireRole(["manager", "matron"]), (req
 
   try {
     runInTransaction(() => {
-      const current = db.prepare("SELECT status FROM bookings WHERE id=?").get(bookingId);
+      const current = db.prepare("SELECT status,bed_number AS bedNumber FROM bookings WHERE id=?").get(bookingId);
       const room = db.prepare("SELECT status,current_booking_id FROM rooms WHERE id=?").get(booking.roomId);
       if (current.status !== 'checked-in') throw Object.assign(new Error('Booking is not currently checked in.'),{status:409});
-      if (!room || room.status !== 'occupied' || room.current_booking_id !== bookingId) throw Object.assign(new Error('Room occupancy does not match the selected booking. Ask a manager to review it.'),{status:409});
+      if (!room || room.status !== 'occupied' || (current.bedNumber === null && room.current_booking_id !== bookingId)) throw Object.assign(new Error('Room occupancy does not match the selected booking. Ask a manager to review it.'),{status:409});
       if (roomKeySchemaReady(db)) {
         const financial=db.prepare('SELECT total_amount,required_amount FROM bookings WHERE id=?').get(bookingId);
         const due=Math.max(Number(financial.total_amount),Number(financial.required_amount));
@@ -814,8 +860,14 @@ app.post("/api/bookings/:id/check-out", requireRole(["manager", "matron"]), (req
         if (consumed.changes !== 1) throw Object.assign(new Error('Legacy checkout eligibility has already been used.'), { status: 409 });
       }
       db.prepare("UPDATE bookings SET status = 'checked-out', checked_out_at = ? WHERE id = ?").run(now, bookingId);
-      db.prepare("UPDATE rooms SET status = 'cleaning', is_clean = 0, current_booking_id = NULL WHERE id = ?").run(booking.roomId);
-      audit(req.user.sub,'check-out','booking',bookingId,{roomKeyId,legacyCheckout:Boolean((legacy || preBarcode) && !roomKeyId),rooms:{before,after:roomState(booking.roomId)},
+      if (current.bedNumber === null) {
+        db.prepare("UPDATE rooms SET status='cleaning',is_clean=0,current_booking_id=NULL WHERE id=?").run(booking.roomId);
+      } else {
+        db.prepare("INSERT INTO dormitory_bed_cleaning (room_id,bed_number) VALUES (?,?)").run(booking.roomId,current.bedNumber);
+        db.prepare("UPDATE rooms SET status='vacant' WHERE id=?").run(booking.roomId);
+        syncRoomState(booking.roomId);
+      }
+      audit(req.user.sub,'check-out','booking',bookingId,{roomKeyId,bedNumber:current.bedNumber,legacyCheckout:Boolean((legacy || preBarcode) && !roomKeyId),rooms:{before,after:roomState(booking.roomId)},
         ...(preBarcode ? {preBarcodeCheckout:true,barcodeVerified:false,checkInAuditId:preBarcode.checkInAuditId,paid:preBarcode.paid,required:preBarcode.required,exception:preBarcode.exception} : {})});
     });
   } catch (err) {
@@ -828,7 +880,19 @@ app.post("/api/rooms/:id/mark-cleaned", requireRole(["manager", "matron"]), (req
   const roomId = Number(req.params.id);
   try {
     runInTransaction(() => {
-      if (!db.prepare("SELECT 1 FROM rooms WHERE id=?").get(roomId)) throw Object.assign(new Error("Room not found."),{status:404});
+      const room = db.prepare("SELECT * FROM rooms WHERE id=?").get(roomId);
+      if (!room) roomConflict("Room not found.",404);
+      const bedNumber = req.body?.bedNumber;
+      if (bedNumber !== undefined) {
+        if (!Number.isInteger(bedNumber) || bedNumber < 1 || bedNumber > (dormitoryCapacity(room) ?? 0))
+          roomConflict("Select a valid bed in this dormitory.",400);
+        if (activeRoomBookings(roomId).some(b => b.status === "checked-in" && (b.bedNumber === null || b.bedNumber === bedNumber)))
+          roomConflict("An occupied bed cannot be released by housekeeping.");
+        const result = db.prepare("DELETE FROM dormitory_bed_cleaning WHERE room_id=? AND bed_number=?").run(roomId,bedNumber);
+        if (!result.changes) roomConflict("This bed is not awaiting cleaning.");
+        audit(req.user.sub,"mark-cleaned","room",roomId,{bedNumber});
+        return;
+      }
       const before = roomState(roomId);
       if (before.status === "occupied") throw Object.assign(new Error("An occupied room cannot be released by housekeeping."),{status:409});
       db.prepare("UPDATE rooms SET is_clean=1,status='vacant' WHERE id=?").run(roomId);
@@ -1005,11 +1069,19 @@ app.get("/api/availability", requireRole(["manager", "matron"]), (req, res) => {
   const { start: startMs, end: endMs, nights } = interval;
   const rooms = db.prepare(`
     SELECT r.id, r.number, r.bed_type AS bedType, r.status, r.is_clean AS isClean,
-           r.is_under_maintenance AS maintenance, rt.price
+           r.is_under_maintenance AS maintenance, rt.price, r.dormitory_bed_count AS bedCount, r.dormitory_bed_price AS bedPrice
     FROM rooms r LEFT JOIN room_types rt ON r.bed_type = rt.name ORDER BY r.number`).all();
-  const avail = rooms.filter((r) =>
-    roomState(r.id).status !== "occupied" && r.status !== "cleaning" && r.isClean === 1 && Number(r.maintenance || 0) === 0 &&
-    !hasOverlap(r.id, startMs, endMs));
+  const avail = rooms.flatMap(({bedCount,bedPrice,...room}) => {
+    if (room.status === "cleaning" || room.isClean !== 1 || room.maintenance) return [];
+    if (!bedCount || !isDormitory(room.bedType))
+      return roomState(room.id).status !== "occupied" && !hasOverlap(room.id,startMs,endMs) ? [room] : [];
+    const beds = bedStatuses({id:room.id,bed_type:room.bedType,dormitory_bed_count:bedCount,
+      status:room.status,is_clean:room.isClean,is_under_maintenance:room.maintenance});
+    const overlaps = new Set(overlappingBookings(room.id,startMs,endMs).map(b => b.bed_number));
+    if (overlaps.has(null)) return [];
+    return beds.filter(b => b.status !== "occupied" && b.status !== "cleaning" && !overlaps.has(b.number))
+      .map(b => ({...room,bedNumber:b.number,price:bedPrice}));
+  });
   return res.json({ start: interval.checkIn, end: interval.checkOut, nights, rooms: avail.map(r => ({ ...r, total: bookingTotals(Number(r.price || 0), nights) })) });
 });
 
@@ -1376,18 +1448,21 @@ adminRouter.put("/room-types/:id", (req, res) => {
     return res.status(400).json({ message: "Invalid room type update payload.",errors:parsed.error.format() });
   }
 
-  const roomType = db.prepare("SELECT id, name FROM room_types WHERE id = ?").get(roomTypeId);
-  if (!roomType) {
-    return res.status(404).json({ message: "Room type not found." });
-  }
+  const result = runInTransaction(() => {
+    const roomType = db.prepare("SELECT id, name FROM room_types WHERE id = ?").get(roomTypeId);
+    if (!roomType) {
+      return { status: 404, body: { message: "Room type not found." } };
+    }
 
-  const existing = db.prepare("SELECT id FROM room_types WHERE name = ? AND id != ?").get(parsed.data.name, roomTypeId);
-  if (existing) {
-    return res.status(400).json({ message: "Room type name already exists.",errors:{name:{_errors:["Room type name already exists."]}} });
-  }
+    const existing = db.prepare("SELECT id FROM room_types WHERE name = ? AND id != ?").get(parsed.data.name, roomTypeId);
+    if (existing) {
+      return { status: 400, body: { message: "Room type name already exists.",errors:{name:{_errors:["Room type name already exists."]}} } };
+    }
 
-  const now = new Date().toISOString();
-  runInTransaction(() => {
+    if (isDormitory(roomType.name) && !isDormitory(parsed.data.name) &&
+        db.prepare("SELECT 1 FROM rooms WHERE bed_type=? AND dormitory_bed_count IS NOT NULL").get(roomType.name))
+      return { status: 409, body: {message:"Configured dormitory rooms must retain the Dormitory type."} };
+    const now = new Date().toISOString();
     if (roomType.name !== parsed.data.name) {
       db.prepare("UPDATE rooms SET bed_type = ? WHERE bed_type = ?").run(parsed.data.name, roomType.name);
     }
@@ -1396,9 +1471,10 @@ adminRouter.put("/room-types/:id", (req, res) => {
     db.prepare(
       "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details, created_at) VALUES (?, ?, ?, ?, ?, ?)"
     ).run(req.user.sub, "update-room-type", "room_type", roomTypeId, JSON.stringify({ old: roomType, new: parsed.data }), now);
+    return { status: 200, body: { message: "Room type updated." } };
   });
 
-  return res.json({ message: "Room type updated." });
+  return res.status(result.status).json(result.body);
 });
 
 adminRouter.delete("/room-types/:id", (req, res) => {
@@ -1447,22 +1523,25 @@ function roomProfile(body, id = 0) {
   const input = parsed.data;
   if (db.prepare("SELECT id FROM rooms WHERE number=? AND id<>?").get(input.number,id)) throw Object.assign(new Error("Room number already exists."),{status:400,errors:{number:{_errors:["Room number already exists."]}}});
   if (!db.prepare("SELECT id FROM room_types WHERE name=?").get(input.bedType)) throw Object.assign(new Error("Selected room type does not exist."),{status:400,errors:{bedType:{_errors:["Selected room type does not exist."]}}});
+  if ((input.bedCount === undefined) !== (input.bedPrice === undefined) ||
+      (!isDormitory(input.bedType) && input.bedCount !== undefined))
+    roomConflict("Enter both a bed count and a nightly bed price for a Dormitory room.",400);
   return input;
 }
 
 adminRouter.post("/rooms", roomAdminMutation(req => {
   const input = roomProfile(req.body);
   if (input.status && input.status !== "vacant") roomConflict("A new room starts vacant. Occupancy and cleaning are set by their workflows.");
-  const result = db.prepare("INSERT INTO rooms (number,bed_type,status,is_clean,is_under_maintenance,maintenance_note) VALUES (?,?,'vacant',1,?,?)")
-    .run(input.number,input.bedType,input.is_under_maintenance ?? 0,input.maintenance_note || null);
+  const result = db.prepare("INSERT INTO rooms (number,bed_type,status,is_clean,is_under_maintenance,maintenance_note,dormitory_bed_count,dormitory_bed_price) VALUES (?,?,'vacant',1,?,?,?,?)")
+    .run(input.number,input.bedType,input.is_under_maintenance ?? 0,input.maintenance_note || null,input.bedCount ?? null,input.bedPrice ?? null);
   const id = Number(result.lastInsertRowid);
-  audit(req.user.sub,"create-room","room",id,{after:roomState(id)});
+  audit(req.user.sub,"create-room","room",id,{after:{...roomState(id),bedCount:input.bedCount,bedPrice:input.bedPrice}});
   return {id,message:"Room created."};
 }));
 
 adminRouter.put("/rooms/:id", roomAdminMutation(req => {
   const id = Number(req.params.id);
-  const room = db.prepare("SELECT number,bed_type,maintenance_note FROM rooms WHERE id=?").get(id);
+  const room = db.prepare("SELECT number,bed_type,maintenance_note,dormitory_bed_count AS bedCount,dormitory_bed_price AS bedPrice FROM rooms WHERE id=?").get(id);
   if (!room) roomConflict("Room not found.",404);
   const before = roomState(id);
   const input = roomProfile(req.body,id);
@@ -1472,10 +1551,16 @@ adminRouter.put("/rooms/:id", roomAdminMutation(req => {
       (input.number !== room.number || input.bedType !== room.bed_type || (maintenance && !before.maintenance))) {
     roomConflict("Room number, profile and new maintenance restrictions cannot change while the room has an active booking or stay.");
   }
-  db.prepare("UPDATE rooms SET number=?,bed_type=?,is_under_maintenance=?,maintenance_note=? WHERE id=?")
-    .run(input.number,input.bedType,maintenance,input.maintenance_note === undefined ? room.maintenance_note : input.maintenance_note || null,id);
-  audit(req.user.sub,"update-room","room",id,{before:{...before,number:room.number,bedType:room.bed_type},
-    after:{...roomState(id),number:input.number,bedType:input.bedType}});
+  const bedCount = isDormitory(input.bedType) ? input.bedCount ?? room.bedCount : null;
+  const bedPrice = isDormitory(input.bedType) ? input.bedPrice ?? room.bedPrice : null;
+  if ((before.activeBookingCount || before.status === "occupied") && room.bedCount !== null && bedCount !== room.bedCount)
+    roomConflict("Dormitory capacity cannot change while the room has an active booking or stay.");
+  if (db.prepare("SELECT 1 FROM dormitory_bed_cleaning WHERE room_id=? AND bed_number>?").get(id,bedCount ?? 0))
+    roomConflict("Clean affected beds before reducing capacity or changing the room type.");
+  db.prepare("UPDATE rooms SET number=?,bed_type=?,is_under_maintenance=?,maintenance_note=?,dormitory_bed_count=?,dormitory_bed_price=? WHERE id=?")
+    .run(input.number,input.bedType,maintenance,input.maintenance_note === undefined ? room.maintenance_note : input.maintenance_note || null,bedCount,bedPrice,id);
+  audit(req.user.sub,"update-room","room",id,{before:{...before,number:room.number,bedType:room.bed_type,bedCount:room.bedCount,bedPrice:room.bedPrice},
+    after:{...roomState(id),number:input.number,bedType:input.bedType,bedCount,bedPrice}});
   return {message:"Room updated."};
 }));
 

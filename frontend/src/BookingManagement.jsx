@@ -98,7 +98,7 @@ export default function BookingManagement({bookings, rooms, apiRequest, onChange
     {info && <p role="status">{info}</p>}
     {panel && <section aria-label={panel.mode === 'cancel' ? 'Cancel selected booking' : 'Edit selected booking'}>
       <h3>{booking.bookingNumber || '#' + booking.id}</h3>
-      <p>Status: {booking.status}. Room {rooms.find(r => r.id === booking.roomId)?.number}. Current total: {money(booking.total)}.</p>
+      <p>Status: {booking.status}. Room {rooms.find(r => r.id === booking.roomId)?.number}{booking.bedNumber != null && ` · Bed ${booking.bedNumber}`}. Current total: {money(booking.total)}.</p>
       <p>Check-in: {booking.checkInExpectedAt ? dateLabel(booking.checkInExpectedAt) : 'Not recorded'}. Checkout: {booking.checkOutExpectedAt ? dateLabel(booking.checkOutExpectedAt) : 'Based on booked nights'}.</p>
       <p>Verified: {money(payment.verified)}. Pending: {money(payment.pending)}. Payment records: {payment.records}. Current balance: {money(Math.max(0, Number(booking.total) - payment.verified))}.</p>
       <p>No automatic refunds or changes to payments or receipts.</p>
@@ -111,7 +111,7 @@ export default function BookingManagement({bookings, rooms, apiRequest, onChange
         <form onSubmit={preview}>
           <fieldset disabled={busy}>
             <label htmlFor="amend-room">Proposed room</label>
-            <select id="amend-room" value={draft.roomId} onChange={e => updateDraft('roomId',e.target.value)}>
+            <select id="amend-room" disabled={booking.bedNumber != null} value={draft.roomId} onChange={e => updateDraft('roomId',e.target.value)}>
               {rooms.map(room => <option key={room.id} value={room.id}>{room.number} · {room.bedType}</option>)}
             </select>
             <label htmlFor="amend-start">Proposed check-in</label>

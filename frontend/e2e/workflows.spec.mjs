@@ -172,3 +172,40 @@ test('manager room editor exposes maintenance and protects booking-derived statu
   await expect(page.locator('#roomstatus-select')).toHaveCount(0);
 });
 
+
+test('Manager configures a dormitory and reception books the selected bed', async ({page}) => {
+  await login(page);
+  await page.getByRole('button',{name:/Super Administrator/}).click();
+  await page.getByRole('button',{name:/Rooms & Pricing/}).click();
+  await page.getByRole('button',{name:'Register Room',exact:true}).click();
+  const form = page.getByRole('dialog');
+  await form.getByLabel('Room Number').fill('Dorm-E2E');
+  await form.locator('#roomtype-select').selectOption('dorm');
+  await form.getByLabel('Number of beds').fill('5');
+  await form.getByLabel('Nightly price per bed').fill('20');
+  const created = page.waitForResponse(r => r.url().endsWith('/api/admin/rooms') && r.request().method() === 'POST');
+  await form.getByRole('button',{name:'Register Room',exact:true}).click();
+  expect((await created).status()).toBe(201);
+  await expect(form).toHaveCount(0);
+  await page.reload();
+  await page.locator('#stay-start').fill('2030-02-01T12:00');
+  await page.locator('#stay-end').fill('2030-02-02T12:00');
+  const third = page.getByRole('button',{name:'Select room Dorm-E2E · Bed 3',exact:true});
+  await expect(third).toBeVisible();
+  for (const [id,value] of Object.entries({
+    'new-first_name':'Dormitory','new-surname':'Browser','new-national_id':'E2E-DORM-BED',
+    'new-contact_number':'0700000021','new-nok_name':'Synthetic Kin',
+    'new-nok_contact':'0700000022','new-physical-address':'Synthetic bed booking address',
+  })) await page.locator('#' + id).fill(value);
+  await page.getByRole('button',{name:'Register customer',exact:true}).click();
+  await expect(page.getByText('Selected: Dormitory Browser',{exact:true})).toBeVisible();
+  await third.click();
+  await expect(page.locator('[aria-labelledby="booking-heading"]')).toContainText('Bed 3');
+  const saved = page.waitForResponse(r => r.url().endsWith('/api/bookings') && r.request().method() === 'POST');
+  await page.getByRole('button',{name:'Save booking',exact:true}).click();
+  const response = await saved;
+  expect(response.status()).toBe(201);
+  expect(response.request().postDataJSON().bedNumber).toBe(3);
+  await expect(third).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Select room Dorm-E2E · Bed 4',exact:true})).toBeVisible();
+});

@@ -83,6 +83,7 @@
 !/frontend/backend/tests/booking-migration.test.mjs
 !/frontend/backend/tests/credential-rotation.test.mjs
 !/frontend/backend/tests/customer-company.test.mjs
+!/frontend/backend/tests/dormitory.test.mjs
 !/frontend/backend/tests/end-of-shift.test.mjs
 !/frontend/backend/tests/evidence-archive.test.mjs
 !/frontend/backend/tests/evidence-wrapper.test.ps1
@@ -93,6 +94,7 @@
 !/frontend/backend/tests/helpers/pastel-accounting-fixture.mjs
 !/frontend/backend/tests/helpers/private-directory.mjs
 !/frontend/backend/tests/helpers/room-key-fixtures.mjs
+!/frontend/backend/tests/helpers/room-type-race-worker.mjs
 !/frontend/backend/tests/helpers/start-isolated.mjs
 !/frontend/backend/tests/helpers/tls-fixture.mjs
 !/frontend/backend/tests/isolation-check.mjs

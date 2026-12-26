@@ -131,6 +131,14 @@
       "titleSha256": "4ea4cd6f770c0aa4c07119aa433c7217d09a1a558a39ed93ae84360870667861"
     },
     {
+      "id": "YWCA-BASE-017",
+      "source": {
+        "file": "frontend/e2e/workflows.spec.mjs",
+        "line": 176
+      },
+      "titleSha256": "efd095be64f10ca44f018c8d12c5bb40e61baea0b6876bc0bed74df4ebf5f926"
+    },
+    {
       "id": "YWCA-KEY-001",
       "source": {
         "file": "frontend/e2e/barcodes.spec.mjs",

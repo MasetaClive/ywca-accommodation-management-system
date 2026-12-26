@@ -41,7 +41,7 @@ export default function RoomKeyScanDialog({ target, onScan, onClose, loadCheckou
   return <div className="room-key-overlay" onKeyDown={e => { trapDialogFocus(e); if (e.key === 'Escape' && !pending.current) onClose(); }}>
     <section className="room-key-dialog card" role="dialog" aria-modal="true" aria-labelledby="room-key-heading">
       <h2 id="room-key-heading">{legacy ? 'Legacy guest checkout' : `Scan key to ${target.direction === 'in' ? 'check in' : 'check out'}`}</h2>
-      <p>Room {target.roomNumber} · Booking #{target.bookingId} · {target.guestName}</p>
+      <p>Room {target.roomNumber}{target.bedNumber != null && ` · Bed ${target.bedNumber}`} · Booking #{target.bookingId} · {target.guestName}</p>
       <p>{legacy ? 'The server identified this stay as checked in before barcode activation. Authorized checkout is allowed without a barcode for this stay only.' : 'Scan the room key or enter its 40 digits manually, then press Enter if your scanner does not add it.'}</p>
       <form onSubmit={scan}>
         {!legacy && <>
