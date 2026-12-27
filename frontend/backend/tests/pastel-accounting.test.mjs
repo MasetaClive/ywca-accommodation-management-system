@@ -1,10 +1,10 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';import {createHash} from 'node:crypto';
-import {emptyAccounting,validateAccounting,accountingBlockers,amounts,formatDocument,encodePastel,digest,layoutIdentity} from '../src/pastel-accounting.js';
+import {emptyAccounting,validateAccounting,accountingBlockers,amounts,formatDocument,encodePastel,digest,layoutIdentity,assertConfirmedDocument} from '../src/pastel-accounting.js';
 import {syntheticAccounting} from './helpers/pastel-accounting-fixture.mjs';import {pastelCsvRow} from '../src/pastel-export.js';
 const payment={paymentId:1,paidAt:'2026-12-23T22:00:00Z',amount:'12.34',customerName:'Synthetic Customer',address:'Synthetic address',guestName:'Synthetic Guest',vatNumber:'TEST VAT',tinNumber:'TEST TIN',contactNumber:'0000',receiptNumber:'SYN-1',bookingNumber:'SYN-BOOK'};
 test('Pastel production settings start incomplete and every unknown sample code blocks confirmation',()=>{const c=emptyAccounting();assert.ok(accountingBlockers(c).length>=10);assert.deepEqual(validateAccounting(c),c);assert.deepEqual(accountingBlockers(syntheticAccounting()),[]);});
 test('Pastel configuration rejects invalid VAT, currency, dates, unknown properties and exempt rate',()=>{for(const v of [{taxRate:'101'},{taxRate:'1.12345'},{currency:'US'},{effectiveFrom:'2026-02-30'},{productionEnabled:true},{taxTreatment:'exempt'}])assert.throws(()=>validateAccounting({...syntheticAccounting(),...v}));});
-test('Pastel fixed account, item and record mappings cannot be overridden',()=>{for(const [kind,n]of [['header',0],['header',4],['detail',0],['detail',9],['detail',10]]){const c=syntheticAccounting();c[kind][n].source='literal';assert.throws(()=>validateAccounting(c));}});
+test('Pastel fixed account, item and record mappings cannot be overridden',()=>{for(const [kind,n]of [['header',0],['header',4],['detail',0],['detail',2],['detail',3],['detail',4],['detail',9],['detail',10]]){const c=syntheticAccounting();c[kind][n].source='literal';assert.throws(()=>validateAccounting(c));}});
 test('Pastel missing required mappings and ambiguous duplicate fields block confirmation',()=>{const c=syntheticAccounting();c.header[1].source='blank';assert.ok(accountingBlockers(c).some(b=>b.includes('documentReference')));c.header[1].source='customerName';assert.ok(accountingBlockers(c).some(b=>b.includes('Ambiguous')));});
 test('Pastel gross net tax reconcile exactly for small and large partial payment amounts',()=>{const c=syntheticAccounting();for(const amount of ['0.01','0.04','0.10','0.20','12.34','99999999.99']){const a=amounts(amount,c);assert.equal(BigInt(a.netAmount.replace('.',''))+BigInt(a.taxAmount.replace('.','')),BigInt(amount.replace('.','')));assert.equal(a.grossAmount,amount);}assert.deepEqual(amounts('12.34',c),{grossAmount:'12.34',netAmount:'10.73',taxAmount:'1.61',unitPrice:'12.340'});});
 test('Pastel half up half even and down rounding are distinct at exact ties',()=>{const c={...syntheticAccounting(),taxRate:'100'};assert.equal(amounts('0.01',{...c,rounding:'half-up'}).netAmount,'0.01');assert.equal(amounts('0.01',{...c,rounding:'half-even'}).netAmount,'0.00');assert.equal(amounts('0.03',{...c,rounding:'half-even'}).netAmount,'0.02');assert.equal(amounts('0.03',{...c,rounding:'down'}).netAmount,'0.01');});
@@ -29,3 +29,16 @@ test('Pastel exclusive unit prices use configured precision before rounding curr
 test('Pastel exclusive prices fail closed when selected precision implies another gross amount',()=>{assert.throws(()=>amounts('10.00',{...syntheticAccounting(),taxTreatment:'exclusive',unitPrecision:2}),/precision.*reconcile/);});
 test('Pastel small exclusive amounts require sufficient precision without changing verified gross',()=>{const c={...syntheticAccounting(),taxTreatment:'exclusive'};assert.throws(()=>amounts('0.04',{...c,unitPrecision:3}),/precision.*reconcile/);assert.deepEqual(amounts('0.04',{...c,unitPrecision:6}),{netAmount:'0.03',taxAmount:'0.01',grossAmount:'0.04',unitPrice:'0.034783'});});
 test('Pastel serialized exclusive prices independently reproduce configured net VAT and gross totals',()=>{const c={...syntheticAccounting(),taxTreatment:'exclusive',unitPrecision:6},round=(n,d)=>(n+d/2n)/d;for(const amount of ['0.01','0.03','0.04','0.10','0.20','1.01','10.00','12.34','999999.99']){const a=amounts(amount,c),unit=BigInt(a.unitPrice.replace('.','')),net=round(unit*100n,1000000n),vat=round(unit*15n,1000000n);assert.equal(net.toString(),BigInt(a.netAmount.replace('.','')).toString());assert.equal(vat.toString(),BigInt(a.taxAmount.replace('.','')).toString());assert.equal(net+vat,BigInt(amount.replace('.','')));}});
+
+
+test('Pastel confirmed Detail 3 4 5 serialize quantity exclusive and inclusive prices for every tax treatment',()=>{
+ for(const taxTreatment of ['inclusive','exclusive','exempt']){
+  const c={...syntheticAccounting(),taxTreatment,taxRate:taxTreatment==='exempt'?'0':'15',unitPrecision:6};
+  const d=formatDocument({...payment,amount:'10.00'},c,pastelCsvRow);
+  assert.equal(d.rows[0][4].trim(),'USD001');assert.equal(d.rows[1][2].trim(),'1');assert.equal(d.rows[1][3].trim(),taxTreatment==='exempt'?'10.000000':'8.695652');assert.equal(d.rows[1][4].trim(),'10.00');assert.equal(d.rows[1][9].trim(),'1100/010');assert.equal(d.rows[1][10].trim(),'Accommodation');assert.ok(d.rows.every(r=>r.length===29));assert.doesNotThrow(()=>assertConfirmedDocument(d,{...payment,amount:'10.00'},c));
+ }
+});
+test('Pastel sealed legacy gross-only Detail 4 is rejected rather than silently changed or reissued',()=>{
+ const c=syntheticAccounting(),d=formatDocument(payment,c,pastelCsvRow),old=structuredClone(d);old.rows[1][3]=old.rows[1][4];assert.throws(()=>assertConfirmedDocument(old,payment,c),/sealed document/);assert.notEqual(d.rows[1][3],d.rows[1][4]);
+ const moved=structuredClone(c);moved.detail[2].source='blank';assert.ok(accountingBlockers(moved).some(x=>x.includes('field 3')));
+});

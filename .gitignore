@@ -23,6 +23,7 @@
 !/docs/production/ASYNC_STATE_INVENTORY.md
 !/docs/production/PASTEL_PERIOD_EXPORT.md
 !/docs/production/RELEASE_QUALIFICATION_DIAGNOSTICS.md
+!/docs/production/STUDENTS_ROOM_TYPE.md
 !/docs/production/THERMAL_RECEIPT_PRINTING.md
 !/final-functional-repairs/async-state.spec.mjs
 !/final-functional-repairs/pastel.spec.mjs
@@ -62,7 +63,9 @@
 !/frontend/backend/src/customer-types.js
 !/frontend/backend/src/db.js
 !/frontend/backend/src/deployment.js
+!/frontend/backend/src/financial-ledger.js
 !/frontend/backend/src/financial-reports.js
+!/frontend/backend/src/financial-summary.js
 !/frontend/backend/src/money.js
 !/frontend/backend/src/network-policy.js
 !/frontend/backend/src/pastel-accounting.js
@@ -81,6 +84,8 @@
 !/frontend/backend/tests/admission-audit.test.mjs
 !/frontend/backend/tests/backup-security.test.mjs
 !/frontend/backend/tests/booking-migration.test.mjs
+!/frontend/backend/tests/consolidated-booking.test.mjs
+!/frontend/backend/tests/consolidated-financial.test.mjs
 !/frontend/backend/tests/credential-rotation.test.mjs
 !/frontend/backend/tests/customer-company.test.mjs
 !/frontend/backend/tests/dormitory.test.mjs
@@ -116,6 +121,8 @@
 !/frontend/backend/tests/room-keys.test.mjs
 !/frontend/backend/tests/shift-journals.test.mjs
 !/frontend/backend/tests/staff-audit.test.mjs
+!/frontend/backend/tests/students-migration.test.mjs
+!/frontend/backend/tests/students.test.mjs
 !/frontend/backend/tests/ywca.test.mjs
 !/frontend/deploy/windows/Enter-YwcaMaintenance.ps1
 !/frontend/deploy/windows/PRODUCTION_ACCEPTANCE_CHECKLIST.md
@@ -179,6 +186,7 @@
 !/frontend/src/useAsyncState.js
 !/frontend/src/useBoundedRefresh.js
 !/frontend/tests/async-consistency.test.mjs
+!/frontend/tests/booking-corrections.test.mjs
 !/frontend/tests/bounded-refresh.test.mjs
 !/frontend/tests/check-in-availability.test.mjs
 !/frontend/tests/component-async.test.mjs

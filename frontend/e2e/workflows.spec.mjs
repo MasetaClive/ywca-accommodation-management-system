@@ -1,4 +1,4 @@
-import {test,expect,login,api,withDb} from './fixtures.mjs';
+import {test,expect,login,api,withDb} from './fixtures.mjs';import {waitForDashboardHydration} from './login-readiness.mjs';
 const interval=n=>{const start=Date.now()+n*86400000-1000;return {checkInExpectedAt:new Date(start).toISOString(),checkOutExpectedAt:new Date(start+86400000).toISOString()};};
 async function book(page,n=10,roomId=1){const r=await api(page,'/bookings',{roomId,guestName:'Synthetic Browser '+n,source:'manual',...interval(n)});expect(r.status).toBe(201);return r.body.bookingId;}
 test('authentication: invalid credentials, manager login and explicit logout',async({page})=>{
@@ -140,7 +140,7 @@ test('booking management browser confirms amendments, blocks paid cancellation a
   await selection.selectOption(String(blocker));
   await page.getByRole('button',{name:'Cancel Booking',exact:true}).click();
   const cancellation=page.getByRole('region',{name:'Cancel selected booking'});
-  await expect(cancellation.getByText(/Financial history/)).toBeVisible();
+  await expect(cancellation.getByText(/Active pending or verified payments/)).toBeVisible();
   await expect(cancellation.getByRole('button',{name:'Confirm Cancellation'})).toBeDisabled();
   await selection.selectOption(String(id));
   await page.locator('#stay-start').fill('2031-06-01T12:00');
@@ -208,4 +208,73 @@ test('Manager configures a dormitory and reception books the selected bed', asyn
   expect(response.request().postDataJSON().bedNumber).toBe(3);
   await expect(third).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Select room Dorm-E2E · Bed 4',exact:true})).toBeVisible();
+});
+
+
+test('Manager configures Students beds and Matron books an independent student bed',async({page})=>{
+ await login(page);
+ await page.getByRole('button',{name:/Super Administrator/}).click();
+ await page.getByRole('button',{name:/Rooms & Pricing/}).click();
+ await page.getByRole('button',{name:'Register Room',exact:true}).click();
+ const form=page.getByRole('dialog');
+ await form.getByLabel('Room Number').fill('Students-E2E');
+ await form.locator('#roomtype-select').selectOption('Students');
+ await expect(form.getByLabel('Number of beds')).toBeVisible();
+ await form.getByLabel('Number of beds').fill('3');
+ await form.getByLabel('Nightly price per bed').fill('17.25');
+ const created=page.waitForResponse(r=>r.url().endsWith('/api/admin/rooms')&&r.request().method()==='POST');
+ await form.getByRole('button',{name:'Register Room',exact:true}).click();
+ expect((await created).status()).toBe(201);await expect(form).toHaveCount(0);
+ await page.getByRole('button',{name:'Log Out',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Sign In',exact:true})).toBeVisible();
+ await login(page,'matron');
+ await page.locator('#stay-start').fill('2030-07-10T12:00');
+ await page.locator('#stay-end').fill('2030-07-11T12:00');
+ const second=page.getByRole('button',{name:'Select room Students-E2E · Bed 2',exact:true});await expect(second).toBeVisible();
+ for(const [id,value]of Object.entries({'new-first_name':'Student','new-surname':'Browser','new-national_id':'STUDENTS-E2E-ONLY','new-contact_number':'0700000061','new-nok_name':'Synthetic Student Kin','new-nok_contact':'0700000062','new-physical-address':'Synthetic Students address'}))await page.locator('#'+id).fill(value);
+ await page.getByRole('button',{name:'Register customer',exact:true}).click();
+ await expect(page.getByText('Selected: Student Browser',{exact:true})).toBeVisible();
+ await second.click();await expect(page.locator('[aria-labelledby="booking-heading"]')).toContainText('Bed 2');
+ const booked=page.waitForResponse(r=>r.url().endsWith('/api/bookings')&&r.request().method()==='POST');await page.getByRole('button',{name:'Save booking',exact:true}).click();
+ const response=await booked;expect(response.status()).toBe(201);expect(response.request().postDataJSON().bedNumber).toBe(2);
+ await expect(second).toHaveCount(0);await expect(page.getByRole('button',{name:'Select room Students-E2E · Bed 1',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Select room Students-E2E · Bed 3',exact:true})).toBeVisible();
+});
+
+test('consolidated paid price correction and reversed-payment cancellation preserve history and refresh reception',async({page})=>{
+  await login(page,'matron');const b=await api(page,'/bookings',{roomId:3,guestName:'Synthetic Consolidated Price',source:'manual',checkInExpectedAt:'2048-01-01T10:00:00Z',checkOutExpectedAt:'2048-01-02T10:00:00Z'});expect(b.status).toBe(201);const id=b.body.bookingId;
+  const p=await api(page,'/payments',{bookingId:id,amount:25,method:'cash',idempotencyKey:crypto.randomUUID()});expect(p.status).toBe(201);expect((await api(page,'/payments/'+p.body.paymentId+'/verify',{status:'verified'})).status).toBe(200);
+  const before=withDb(db=>({payment:db.prepare('SELECT * FROM payments WHERE id=?').get(p.body.paymentId),receipt:db.prepare('SELECT * FROM receipts WHERE payment_id=?').get(p.body.paymentId)}));
+  await waitForDashboardHydration(page,()=>page.reload());await page.getByText('Manage existing bookings',{exact:true}).click();await page.locator('#manage-booking').selectOption(String(id));await page.getByRole('button',{name:'Edit Booking',exact:true}).click();
+  const editor=page.getByRole('region',{name:'Edit selected booking'});await editor.getByLabel('Correct booking price',{exact:true}).check();await editor.getByLabel('Corrected booking total',{exact:true}).fill('20.00');await editor.getByRole('button',{name:'Review Price',exact:true}).click();await expect(page.getByRole('alert').filter({hasText:/correction reason/})).toBeVisible();await editor.getByLabel('Correction reason',{exact:true}).fill('Agreed accommodation price correction');await editor.getByRole('button',{name:'Review Price',exact:true}).click();await expect(editor).toContainText('New total: $20.00');await expect(editor).toContainText('Overpayment: $5.00');page.once('dialog',dialog=>dialog.accept());await editor.getByRole('button',{name:'Save Amendment',exact:true}).click();await expect(page.getByText('Booking amended.',{exact:true})).toBeVisible();
+  expect(withDb(db=>db.prepare('SELECT total_amount FROM bookings WHERE id=?').get(id).total_amount)).toBe(20);expect(withDb(db=>db.prepare('SELECT * FROM payments WHERE id=?').get(p.body.paymentId))).toEqual(before.payment);expect(withDb(db=>db.prepare('SELECT * FROM receipts WHERE payment_id=?').get(p.body.paymentId))).toEqual(before.receipt);
+  await page.locator('#manage-booking').selectOption(String(id));await page.getByRole('button',{name:'Cancel Booking',exact:true}).click();const cancel=page.getByRole('region',{name:'Cancel selected booking'});await expect(cancel.getByRole('button',{name:'Confirm Cancellation'})).toBeDisabled();
+  await page.getByRole('button',{name:/Log.?out|Sign Out/i}).click();await expect(page.getByRole('heading',{name:'Sign In',exact:true})).toBeVisible();await login(page);expect((await api(page,'/payments/'+p.body.paymentId+'/void',{reason:'Authorized reversal before cancellation'})).status).toBe(200);await waitForDashboardHydration(page,()=>page.reload());await page.getByText('Manage existing bookings',{exact:true}).click();await page.locator('#manage-booking').selectOption(String(id));await page.getByRole('button',{name:'Cancel Booking',exact:true}).click();const approved=page.getByRole('region',{name:'Cancel selected booking'});await approved.getByLabel('Cancellation reason').fill('Guest no longer coming');page.once('dialog',dialog=>dialog.accept());await approved.getByRole('button',{name:'Confirm Cancellation'}).click();await expect(page.getByText('Booking cancelled. No payment or refund was changed.',{exact:true})).toBeVisible();
+  const dashboard=await api(page,'/dashboard');expect(dashboard.body.bookings.find(x=>x.id===id).status).toBe('cancelled');expect(dashboard.body.notifications.upcomingReservations.some(x=>x.id===id)).toBe(false);expect(dashboard.body.notifications.outstandingPayments.some(x=>x.id===id)).toBe(false);expect(withDb(db=>db.prepare('SELECT count(*) n FROM receipts WHERE payment_id=?').get(p.body.paymentId).n)).toBe(1);
+});
+
+test('1.0.5 Summary attributes each payment to its recorder and filters staff without using receipt issuer',async({page})=>{
+  await login(page);
+  const actors=withDb(db=>db.prepare('SELECT id,name,email FROM users').all()),manager=actors.find(u=>u.email===process.env.ADMIN_EMAIL),matron=actors.find(u=>u.email===process.env.MATRON_EMAIL);
+  expect(manager).toBeTruthy();expect(matron).toBeTruthy();
+  const customer=await api(page,'/clients',{customer_type:'individual',first_name:'Synthetic',surname:'TransactionRecorder',national_id:'BROWSER-RECORDER-105',contact_number:'0001',nok_name:'Synthetic Kin',nok_contact:'0002',physical_address:'Synthetic address'});expect(customer.status).toBe(201);
+  const booking=await api(page,'/bookings',{roomId:1,clientId:customer.body.clientId,source:'manual',checkInExpectedAt:'2060-01-01T12:00:00.000Z',checkOutExpectedAt:'2060-01-02T12:00:00.000Z'});expect(booking.status).toBe(201);
+  const managerPayment=await api(page,'/payments',{bookingId:booking.body.bookingId,amount:.1,method:'cash',idempotencyKey:crypto.randomUUID()});expect(managerPayment.status).toBe(201);
+  const auth=await api(page,'/auth/login',{email:process.env.MATRON_EMAIL,password:process.env.MATRON_PASSWORD});expect(auth.status).toBe(200);const matronToken=auth.body.token;
+  async function asMatron(path,body){return page.evaluate(async({path,body,token})=>{const r=await fetch('/api'+path,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:body===undefined?undefined:JSON.stringify(body)});return {status:r.status,body:await r.json()};},{path,body,token:matronToken});}
+  try{
+    const matronPayment=await asMatron('/payments',{bookingId:booking.body.bookingId,amount:.2,method:'cash',idempotencyKey:crypto.randomUUID()});expect(matronPayment.status).toBe(201);
+    expect((await api(page,'/payments/'+managerPayment.body.paymentId+'/verify',{status:'verified'})).status).toBe(200);
+    expect((await api(page,'/payments/'+matronPayment.body.paymentId+'/verify',{status:'verified'})).status).toBe(200);
+    expect((await asMatron('/admin/summary')).status).toBe(403);
+    await page.getByRole('button',{name:'Administration — Super Administrator',exact:true}).click();
+    await expect(page.getByRole('heading',{name:'Administration summary',exact:true})).toBeVisible();
+    await page.getByRole('button',{name:'Load Summary',exact:true}).click();
+    const managerRow=page.getByRole('row').filter({has:page.getByRole('cell',{name:'#'+managerPayment.body.paymentId,exact:true})}),matronRow=page.getByRole('row').filter({has:page.getByRole('cell',{name:'#'+matronPayment.body.paymentId,exact:true})});
+    await expect(managerRow.locator('td').nth(6)).toHaveText(manager.name);await expect(matronRow.locator('td').nth(6)).toHaveText(matron.name);await expect(matronRow.locator('td').nth(7)).toHaveText(manager.name);
+    await page.locator('#summary-staff-filter').selectOption(String(matron.id));const loaded=page.waitForResponse(r=>r.url().includes('/api/admin/summary?')&&new URL(r.url()).searchParams.get('staffId')===String(matron.id));await page.getByRole('button',{name:'Load Summary',exact:true}).click();expect((await loaded).status()).toBe(200);
+    await expect(managerRow).toHaveCount(0);await expect(matronRow.locator('td').nth(6)).toHaveText(matron.name);
+    const expected=withDb(db=>db.prepare("SELECT coalesce(sum(CAST(round(p.amount*100) AS INTEGER)),0) AS cents FROM payments p WHERE p.created_by_user_id=? AND p.status='verified' AND p.voided_at IS NULL AND NOT EXISTS(SELECT 1 FROM payment_voids v WHERE v.payment_id=p.id)").get(matron.id).cents);
+    await expect(page.locator('.stat-card').filter({has:page.getByText('Verified Income',{exact:true})}).locator('.stat-value')).toHaveText('$'+(expected/100).toFixed(2));
+    expect(withDb(db=>db.prepare('SELECT created_by_user_id AS creator,verified_by_user_id AS verifier FROM payments WHERE id=?').get(matronPayment.body.paymentId))).toEqual({creator:matron.id,verifier:manager.id});
+  }finally{expect((await asMatron('/auth/logout',{})).status).toBe(200);}
 });

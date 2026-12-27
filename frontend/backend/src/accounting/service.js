@@ -24,7 +24,7 @@ export function createAccountingService(db, transaction) {
       x.batch_id AS batchId, x.status AS postingStatus
       FROM payments p LEFT JOIN receipts r ON r.payment_id=p.id
       LEFT JOIN accounting_payment_postings x ON x.payment_id=p.id
-      WHERE p.created_by_user_id=? AND p.paid_at>=? AND p.paid_at<? ORDER BY p.paid_at,p.id`).all(shift.staff_user_id, shift.started_at, end);
+      WHERE p.created_by_user_id=? AND julianday(p.paid_at)>=julianday(?) AND julianday(p.paid_at)<julianday(?) ORDER BY julianday(p.paid_at),p.id`).all(shift.staff_user_id, shift.started_at, end);
   }
   function total(payments) {
     const value = { cash: 0n, zipit: 0n, bank_transfer: 0n, other: 0n, grand: 0n };
@@ -40,7 +40,7 @@ export function createAccountingService(db, transaction) {
   function summary(id, user) {
     const shift = shiftFor(id, user), payments = paymentsFor(shift);
     const verified = payments.filter(p => p.status === 'verified' && !p.voidedAt && !p.reversed);
-    return { shift, payments, pending: payments.filter(p => p.status === 'pending' && !p.voidedAt),
+    return { shift, payments, pending: payments.filter(p => p.status === 'pending' && !p.voidedAt && !p.reversed),
       totals: total(verified.filter(p => !p.batchId)), verifiedTotals: total(verified) };
   }
   function batchFor(id, user) {
@@ -52,9 +52,9 @@ export function createAccountingService(db, transaction) {
   }
   function validatePayments(id) {
     const items = db.prepare(`SELECT x.*, p.status AS payment_status, p.voided_at, p.amount AS current_amount,
-      p.method AS current_method, p.reference AS current_reference FROM accounting_payment_postings x
+      p.method AS current_method, p.reference AS current_reference, EXISTS(SELECT 1 FROM payment_voids v WHERE v.payment_id=p.id) AS reversed FROM accounting_payment_postings x
       JOIN payments p ON p.id=x.payment_id WHERE x.batch_id=?`).all(id);
-    if (!items.length || items.some(p => p.payment_status !== 'verified' || p.voided_at ||
+    if (!items.length || items.some(p => p.payment_status !== 'verified' || p.voided_at || p.reversed ||
       cents(p.current_amount) !== p.amount_cents || p.current_method !== p.method || (p.current_reference || null) !== p.payment_reference)) {
       fail('A reserved payment changed or was voided. Review this batch; it cannot be submitted.');
     }

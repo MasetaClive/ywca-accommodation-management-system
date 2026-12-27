@@ -1,5 +1,5 @@
 import {Router} from 'express';
-import {emptyAccounting,validateAccounting,accountingBlockers,formatDocument,encodePastel,digest,layoutIdentity,pastelSources} from './pastel-accounting.js';
+import {emptyAccounting,validateAccounting,accountingBlockers,formatDocument,assertConfirmedDocument,encodePastel,digest,layoutIdentity,pastelSources} from './pastel-accounting.js';
 import {decimalCents,money} from './money.js';
 
 const prefix='pastel_export_';
@@ -55,6 +55,9 @@ export function createAccountingRouter(db,transaction,{pastelPeriod,pastelPrevie
     doc={...formatDocument(payment,p.settings,pastelCsvRow),financialFingerprint:fingerprint,profileRevision:p.revision,profileHash:p.settingsHash,layout:layoutIdentity(p.settings),encoding:p.settings.encoding,externalAccepted:p.externalAcceptance?.status==='accepted'};
     newDocuments.push(doc);
    }
+   const profile=profiles.find(p=>p.revision===doc.profileRevision&&p.settingsHash===doc.profileHash);
+   if(!profile?.confirmation)fail('Previously exported payment '+payment.paymentId+' requires its confirmed accounting profile.',409);
+   assertConfirmedDocument(doc,payment,profile.settings);
    if(refs.has(doc.documentReference))fail('Duplicate document references require reconciliation.',409);refs.add(doc.documentReference);
    layouts.add(doc.layout);currencies.add(doc.currency);accepted=accepted&&profiles.find(p=>p.revision===doc.profileRevision&&p.settingsHash===doc.profileHash)?.externalAcceptance?.status==='accepted';
    net+=BigInt(doc.netAmount.replace('.',''));tax+=BigInt(doc.taxAmount.replace('.',''));gross+=decimalCents(doc.grossAmount);documents.push(doc);

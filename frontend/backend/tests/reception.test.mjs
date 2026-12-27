@@ -284,7 +284,7 @@ test('authoritative amendments reject overlap, occupied rooms and stale edits ac
   assert.equal(JSON.parse(logs[0].details).before.roomId,room.id);
 });
 
-test('pending and verified payments block booking changes and preserve payment and receipt rows', async () => {
+test('active payments block cancellation while controlled amendments preserve payment and receipt rows', async () => {
   const room=rooms[2], input=interval(room.id,'2031-04-01T10:00:00Z','2031-04-02T10:00:00Z');
   const created=await api('/bookings',input);
   const id=created.body.bookingId, route='/bookings/'+id;
@@ -294,16 +294,17 @@ test('pending and verified payments block booking changes and preserve payment a
   const pending=await api(route+'/manage');
   assert.equal(pending.body.payment.pending,room.price*3);
   assert.equal((await api(route+'/cancel',{revision:0,reason:'Pending money requires review'},matron)).status,409);
-  assert.equal((await api(route+'/amend',{...draft,quotedTotal:room.price})).status,409);
+  assert.equal((await api(route+'/amend',{...draft,quotedTotal:room.price})).status,200);
+  draft.revision=1;
   assert.equal((await api('/payments/'+pay.body.paymentId+'/verify',{status:'verified'})).status,200);
   const payment=db.prepare('SELECT * FROM payments WHERE id=?').get(pay.body.paymentId);
   const receipt=db.prepare('SELECT * FROM receipts WHERE payment_id=?').get(pay.body.paymentId);
   assert.ok(receipt);
   const quote=await api(route+'/amendment-quote',draft);
   assert.equal(quote.body.overpayment,room.price*2);
-  assert.match(quote.body.restriction,/Financial history/);
-  assert.equal((await api(route+'/cancel',{revision:0,reason:'Verified funds require review'})).status,409);
-  assert.equal((await api(route+'/amend',{...draft,quotedTotal:room.price})).status,409);
+  assert.equal(quote.body.restriction,null);
+  assert.equal((await api(route+'/cancel',{revision:1,reason:'Verified funds require review'})).status,409);
+  assert.equal((await api(route+'/amend',{...draft,quotedTotal:room.price})).status,200);
   assert.deepEqual(db.prepare('SELECT * FROM payments WHERE id=?').get(pay.body.paymentId),payment);
   assert.deepEqual(db.prepare('SELECT * FROM receipts WHERE payment_id=?').get(pay.body.paymentId),receipt);
 });

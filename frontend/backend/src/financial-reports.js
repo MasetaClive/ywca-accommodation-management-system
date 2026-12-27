@@ -7,28 +7,16 @@ export function reportRange(query){
  const end=new Date(Date.parse(query.to+'T00:00:00+02:00')+86400000).toISOString();
  return {start,end};
 }
-function amount(cents){if(cents>BigInt(Number.MAX_SAFE_INTEGER))throw Object.assign(new Error('Report total exceeds safe monetary precision.'),{status:409});return Number(cents)/100;}
-const sum=rows=>rows.reduce((n,p)=>n+decimalCents(p.amount),0n);
-function payments(db,range,group='day'){
- const format={day:'%Y-%m-%d',month:'%Y-%m',week:'%Y-W%W'}[group];
- if(!format)throw new Error('Unsupported report grouping');
- return db.prepare(`SELECT *,strftime('${format}',paid_at,'+2 hours') AS period FROM payments WHERE paid_at>=? AND paid_at<?`).all(range.start,range.end);
-}
-const eligible=p=>!p.voided_at&&['verified','pending'].includes(p.status);
+import {monetaryAmount as amount,sumPaymentCents as sum,financialPayments as payments,paymentCategory,reversalPredicate} from './financial-ledger.js';
 export function financialReport(db,range){
- const all=payments(db,range),verified=all.filter(p=>eligible(p)&&p.status==='verified'),pending=all.filter(p=>eligible(p)&&p.status==='pending');
- const voids=db.prepare('SELECT p.amount FROM payment_voids pv JOIN payments p ON p.id=pv.payment_id WHERE p.paid_at>=? AND p.paid_at<?').all(range.start,range.end);
+ const all=payments(db,range),verified=all.filter(p=>paymentCategory(p)==='verified'),pending=all.filter(p=>paymentCategory(p)==='pending'),voided=all.filter(p=>paymentCategory(p)==='voided'),rejected=all.filter(p=>paymentCategory(p)==='rejected');
  const v=sum(verified),p=sum(pending);
- return {totalIncome:amount(v),totalPayments:amount(v+p),incomeVerified:amount(v),pendingPayments:pending.length,pendingAmount:amount(p),voids:voids.length,voidedAmount:amount(sum(voids))};
+ return {totalIncome:amount(v),totalPayments:amount(v+p),incomeVerified:amount(v),verifiedPayments:verified.length,pendingPayments:pending.length,pendingAmount:amount(p),voids:voided.length,voidedAmount:amount(sum(voided)),rejectedPayments:rejected.length,rejectedAmount:amount(sum(rejected)),transactionCount:all.length};
 }
-export function incomeReport(db,range,group='day'){
- const groups=new Map();for(const p of payments(db,range,group).filter(eligible)){if(!groups.has(p.period))groups.set(p.period,[]);groups.get(p.period).push(p);}
- return {incomeByPeriod:[...groups].sort(([a],[b])=>a.localeCompare(b)).map(([period,rows])=>({period,verified:amount(sum(rows.filter(p=>p.status==='verified'))),pending:amount(sum(rows.filter(p=>p.status==='pending'))),total:amount(sum(rows)),count:rows.length}))};
-}
-export function methodReport(db,range){
- const groups=new Map();for(const p of payments(db,range).filter(eligible)){if(!groups.has(p.method))groups.set(p.method,[]);groups.get(p.method).push(p);}
- return {paymentsByMethod:[...groups].map(([method,rows])=>({method,verified:amount(sum(rows.filter(p=>p.status==='verified'))),count:rows.length})).sort((a,b)=>b.verified-a.verified||a.method.localeCompare(b.method))};
-}
+function grouped(rows,key){const groups=new Map();for(const p of rows){if(!groups.has(p[key]))groups.set(p[key],[]);groups.get(p[key]).push(p);}return groups;}
+function aggregate(rows){const verified=rows.filter(p=>paymentCategory(p)==='verified'),pending=rows.filter(p=>paymentCategory(p)==='pending'),rejected=rows.filter(p=>paymentCategory(p)==='rejected'),voided=rows.filter(p=>paymentCategory(p)==='voided');return {verified:amount(sum(verified)),pending:amount(sum(pending)),total:amount(sum([...verified,...pending])),count:verified.length+pending.length,verifiedCount:verified.length,pendingCount:pending.length,rejectedCount:rejected.length,voidCount:voided.length,rejected:amount(sum(rejected)),voided:amount(sum(voided))};}
+export function incomeReport(db,range,group='day'){return {incomeByPeriod:[...grouped(payments(db,range,group),'period')].sort(([a],[b])=>String(a).localeCompare(String(b))).map(([period,rows])=>({period,...aggregate(rows)}))};}
+export function methodReport(db,range){return {paymentsByMethod:[...grouped(payments(db,range),'method')].map(([method,rows])=>({method,...aggregate(rows)})).sort((a,b)=>b.verified-a.verified||String(a.method).localeCompare(String(b.method)))};}
 
 // The aggregate covers the complete eligible population, never the detail page.
 export function outstandingReport(db, {offset=0,limit=100}={}) {
@@ -38,9 +26,9 @@ export function outstandingReport(db, {offset=0,limit=100}={}) {
  FROM bookings b LEFT JOIN clients c ON c.id=b.client_id
  WHERE b.cancelled_at IS NULL AND b.status IN ('expected','checked-in') ORDER BY b.id DESC`).all();
  const eligibleIds=new Set(rows.map(row=>row.id));
- const paid=new Map();for(const p of db.prepare("SELECT booking_id,amount FROM payments WHERE status='verified' AND voided_at IS NULL").all())if(eligibleIds.has(p.booking_id))paid.set(p.booking_id,(paid.get(p.booking_id)||0n)+decimalCents(p.amount));
- let outstanding=0n;
- const balances=rows.map(row=>{const total=row.total===0?0n:decimalCents(row.total),verified=paid.get(row.id)||0n;const balance=total>verified?total-verified:0n;outstanding+=balance;return {...row,paid:amount(verified),balance:amount(balance)};});
+ const paid=new Map();for(const p of db.prepare(`SELECT p.booking_id,p.amount FROM payments p WHERE p.status='verified' AND p.voided_at IS NULL AND NOT (${reversalPredicate(db)})`).all())if(eligibleIds.has(p.booking_id))paid.set(p.booking_id,(paid.get(p.booking_id)||0n)+decimalCents(p.amount));
+ let outstanding=0n,totalBooked=0n,totalVerifiedPaid=0n,totalOverpayment=0n;
+ const balances=rows.map(row=>{const total=row.total===0?0n:decimalCents(row.total),verified=paid.get(row.id)||0n;const balance=total>verified?total-verified:0n;outstanding+=balance;totalBooked+=total;totalVerifiedPaid+=verified;if(verified>total)totalOverpayment+=verified-total;return {...row,paid:amount(verified),balance:amount(balance)};});
  const page=balances.slice(offset,offset+limit),count=balances.length;
- return {balances:page,totalOutstanding:amount(outstanding),totalEligibleCount:count,pagination:{offset,limit,returned:page.length,hasMore:offset+page.length<count,nextOffset:offset+page.length<count?offset+limit:null,previousOffset:offset>0?Math.max(0,offset-limit):null}};
+ return {balances:page,totalOutstanding:amount(outstanding),totalBooked:amount(totalBooked),totalVerifiedPaid:amount(totalVerifiedPaid),totalOverpayment:amount(totalOverpayment),totalEligibleCount:count,pagination:{offset,limit,returned:page.length,hasMore:offset+page.length<count,nextOffset:offset+page.length<count?offset+limit:null,previousOffset:offset>0?Math.max(0,offset-limit):null}};
 }

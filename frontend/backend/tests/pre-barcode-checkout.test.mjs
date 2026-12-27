@@ -67,6 +67,16 @@ test('unverified, voided and insufficient payment reject checkout without changi
     finally {db.prepare("UPDATE payments SET amount=240.16,status='verified',voided_at=NULL WHERE id=15").run();}
   }
   assert.equal(db.prepare('SELECT status FROM bookings WHERE id=20').get().status,'checked-in');
+  // Legacy reversal-only evidence must block both requirements and actual checkout.
+  const paymentBefore=db.prepare('SELECT * FROM payments WHERE id=15').get();
+  const reversal=Number(db.prepare("INSERT INTO payment_voids(payment_id,reason,voided_by_user_id,created_at) VALUES(15,'Synthetic reversal-only evidence',1,?)").run(now).lastInsertRowid);
+  try {
+    assert.equal((await api('/bookings/20/checkout-requirements')).status,402);
+    assert.equal((await api('/bookings/20/check-out',{},matron)).status,402);
+    assert.deepEqual(db.prepare('SELECT * FROM payments WHERE id=15').get(),paymentBefore);
+    assert.equal(db.prepare('SELECT current_booking_id FROM rooms WHERE id=2').get().current_booking_id,20);
+    assert.equal(db.prepare("SELECT count(*) AS n FROM audit_logs WHERE action='check-out' AND entity_id=20").get().n,0);
+  } finally {db.prepare('DELETE FROM payment_voids WHERE id=?').run(reversal);}
 });
 test('non-checked-in bookings and mismatching room assignments cannot check out',async()=>{
   assert.equal((await api('/bookings/22/check-out',{})).status,400);
@@ -80,7 +90,14 @@ test('an existing approved credit exception is honored, but request flags cannot
     assert.equal((await api('/bookings/20/check-out',{exception:true,paid:999999})).status,402);
     const exception=Number(db.prepare(`INSERT INTO credit_exceptions (booking_id,approved_by_user_id,reason,amount_paid,outstanding_balance,requirement_snapshot,created_at)
       VALUES (20,1,'Isolated existing approved credit',0,240,'{}',?)`).run(now).lastInsertRowid);
-    try {assert.equal((await api('/bookings/20/checkout-requirements')).body.preBarcodeCheckoutAllowed,true);}
+    try {
+      assert.equal((await api('/bookings/20/checkout-requirements')).body.preBarcodeCheckoutAllowed,true);
+      db.prepare('UPDATE credit_exceptions SET revoked_at=?,revoked_by_user_id=1,revocation_reason=? WHERE id=?').run(now,'Synthetic credit revocation',exception);
+      assert.equal((await api('/bookings/20/checkout-requirements')).status,402);
+      assert.equal((await api('/bookings/20/check-out',{},matron)).status,402);
+      assert.equal(db.prepare('SELECT status FROM bookings WHERE id=20').get().status,'checked-in');
+      assert.equal(db.prepare('SELECT current_booking_id FROM rooms WHERE id=2').get().current_booking_id,20);
+    }
     finally {db.prepare('DELETE FROM credit_exceptions WHERE id=?').run(exception);}
   } finally {db.prepare("UPDATE payments SET status='verified' WHERE id=15").run();}
 });
