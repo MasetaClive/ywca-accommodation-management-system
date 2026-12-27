@@ -35,7 +35,7 @@ function formatDateTime(dateString) {
 
 const availabilityKey = room => room.bedNumber == null ? String(room.id) : `${room.id}:${room.bedNumber}`;
 const bedLabel = booking => booking.bedNumber == null ? "" : ` · Bed ${booking.bedNumber}`;
-const isDormitory = type => ["dormitory","dorm"].includes(type.trim().toLowerCase());
+const isDormitory = type => ["dormitory","dorm","students"].includes(type.trim().toLowerCase());
 
 function BedStatusList({room, onClean}) {
   if (!room.beds?.length) return null;
@@ -157,6 +157,8 @@ function Application({invalidateSession}) {
   const [thermalPaper,setThermalPaper]=useState(()=>preferredThermalPaper());
   const [receiptPaper,setReceiptPaper]=useState('a4');
   const [adminSummary, setAdminSummary] = useState(null);
+  const [summaryStaffFilter,setSummaryStaffFilter] = useState('');
+  const [summaryStaffOptions,setSummaryStaffOptions] = useState([]);
   const [financialReport, setFinancialReport] = useState(null);
   const [reportFilters, setReportFilters] = useState({ from: "", to: "", groupBy: "day" });
 
@@ -207,7 +209,7 @@ function Application({invalidateSession}) {
   },[]);
   useEffect(()=>{if(!receiptPrintView)return;const key=e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='p'){e.preventDefault();printCurrentReceipt();}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[receiptPrintView]);
 
-  viewContext.current={activeTab,adminSubTab,reportFilters,auditFilters,paymentForm,bookingForm,availQuery,newClientForm,companyForm,companyId,customerType,editClientForm,userForm,userFormMode,userFormOpen,passwordResetState,roomTypeForm,roomTypeFormMode,roomTypeFormOpen,roomForm,roomFormMode,roomFormOpen,systemSettingsForm,policyForm,exceptionForm,selectedClient,clientDetail,dashboard,showEditClientModal,receiptPrintView,formModalKey};
+  viewContext.current={activeTab,adminSubTab,summaryStaffFilter,reportFilters,auditFilters,paymentForm,bookingForm,availQuery,newClientForm,companyForm,companyId,customerType,editClientForm,userForm,userFormMode,userFormOpen,passwordResetState,roomTypeForm,roomTypeFormMode,roomTypeFormOpen,roomForm,roomFormMode,roomFormOpen,systemSettingsForm,policyForm,exceptionForm,selectedClient,clientDetail,dashboard,showEditClientModal,receiptPrintView,formModalKey};
   function readTicket(key,keys=[],matches=()=>true){const request=asyncState.begin(key,()=>keys.map(key=>key.split('.').reduce((value,part)=>value?.[part],viewContext.current)));return {...request,current:()=>request.current()&&matches()};}
   function savedInfo(message){if(sessionRequests.current.active)setInfo(previous=>previous&&previous!==message?previous+' '+message:message);}
   function savedWarning(message,owner){if(!errorOwner.setIfCurrent(owner,message))savedInfo(message);}
@@ -222,7 +224,7 @@ function Application({invalidateSession}) {
     const bookingId=Number(known.bookingId||bookingPath?.[1]||payload.bookingId||payment?.bookingId)||null;
     const booking=current.dashboard?.bookings?.find(row=>row.id===bookingId);
     const clientIds=known.clientIds||[clientPath?.[1],payload.clientId,payload.companyId,booking?.clientId,booking?.companyId].map(Number).filter(id=>Number.isSafeInteger(id)&&id>0);
-    if(/^\/bookings|^\/payments/.test(path))asyncState.invalidate('dashboard','financial','balances','summary','clients');
+    if(/^\/bookings|^\/payments/.test(path)){asyncState.invalidate('dashboard','financial','balances','summary','clients');setAdminSummary(null);setFinancialReport(null);}
     if(/^\/rooms/.test(path))asyncState.invalidate('dashboard','summary');
     if(/^\/clients/.test(path))asyncState.invalidate('clients','dashboard');
     if(bookingId&&Number(confirmationTarget.current)===bookingId)asyncState.invalidate('confirmation');
@@ -588,14 +590,21 @@ function Application({invalidateSession}) {
       const qs=new URLSearchParams(reportFilters);
       const [financial,income,methods,balances]=await Promise.all([apiRequest(`/admin/reports/financial?${qs}`),apiRequest(`/admin/reports/income-by-period?${qs}`),apiRequest(`/admin/reports/payments-by-method?${qs}`),apiRequest('/admin/reports/outstanding-balances')]);
       if(!request.current())return;
-      setFinancialReport({financial,incomeByPeriod:income.incomeByPeriod||[],paymentsByMethod:methods.paymentsByMethod||[],balances:balances.balances||[],outstandingTotal:balances.totalOutstanding,balanceCount:balances.totalEligibleCount,balancePagination:balances.pagination});
+      setFinancialReport({financial,incomeByPeriod:income.incomeByPeriod||[],paymentsByMethod:methods.paymentsByMethod||[],balances:balances.balances||[],outstandingTotal:balances.totalOutstanding,balanceCount:balances.totalEligibleCount,balancePagination:balances.pagination,balanceBooked:balances.totalBooked,balancePaid:balances.totalVerifiedPaid,balanceOverpayment:balances.totalOverpayment});
     }catch(error){if(request.current()&&error.name!=='AbortError')errorOwner.setIfCurrent(owner,error.message);}
   }
 
   async function loadOutstandingPage(offset){
     if(balancePageBusy)return;const owner=errorOwner.capture(),request=readTicket('balances',['reportFilters']),done=asyncState.loading(request,setBalancePageBusy,'balances');
-    try{const data=await apiRequest(`/admin/reports/outstanding-balances?offset=${offset}&limit=100`);if(request.current())setFinancialReport(previous=>previous?{...previous,balances:data.balances,outstandingTotal:data.totalOutstanding,balanceCount:data.totalEligibleCount,balancePagination:data.pagination}:previous);}
+    try{const data=await apiRequest(`/admin/reports/outstanding-balances?offset=${offset}&limit=100`);if(request.current())setFinancialReport(previous=>previous?{...previous,balances:data.balances,outstandingTotal:data.totalOutstanding,balanceCount:data.totalEligibleCount,balancePagination:data.pagination,balanceBooked:data.totalBooked,balancePaid:data.totalVerifiedPaid,balanceOverpayment:data.totalOverpayment}:previous);}
     catch(error){if(request.current()&&error.name!=='AbortError')errorOwner.setIfCurrent(owner,error.message);}finally{done();}
+  }
+
+  async function refreshCustomerFinancials({bookingId,paymentId},errorGeneration){
+    const detail=viewContext.current.clientDetail,id=clientSelection.current;
+    if(!id||Number(detail?.client?.id)!==Number(id))return;
+    const affected=(detail.invoices||[]).some(invoice=>Number(invoice.id)===Number(bookingId)||(invoice.payments||[]).some(payment=>Number(payment.id)===Number(paymentId)));
+    if(affected)await loadClientDetail(id,true,{operationSaved:true,errorGeneration});
   }
 
   async function voidPayment(id) {
@@ -606,10 +615,11 @@ function Application({invalidateSession}) {
       await apiRequest(`/payments/${id}/void`, { method: "POST", body: JSON.stringify({ reason: reason.trim() }) }); if(!operation.active())return;
       operation.saved("Payment voided. History retained.");
       await loadDashboard(undefined,{operationSaved:true,errorGeneration:operation.owner});
+      await refreshCustomerFinancials({paymentId:Number(id)},operation.owner);
     } catch (e) { operation.fail(e); }
   }
 
-  async function loadAdminSummary(){const owner=errorOwner.capture(),request=readTicket('summary');try{const data=await apiRequest('/admin/summary');if(request.current())setAdminSummary(data);}catch(error){if(request.current()&&error.name!=='AbortError')errorOwner.setIfCurrent(owner,error.message);}}
+  async function loadAdminSummary(offset=0){if(!Number.isSafeInteger(offset))offset=0;const owner=errorOwner.capture(),request=readTicket('summary',['summaryStaffFilter']);try{const qs=new URLSearchParams({...(offset?{offset:String(offset)}:{}),...(viewContext.current.summaryStaffFilter?{staffId:viewContext.current.summaryStaffFilter}:{})});const data=await apiRequest('/admin/summary'+(qs.size?'?'+qs:''));if(request.current()){setAdminSummary(data);setSummaryStaffOptions(data.staff||[]);}}catch(error){if(request.current()&&error.name!=='AbortError')errorOwner.setIfCurrent(owner,error.message);}}
 
 
   useEffect(() => {
@@ -853,6 +863,7 @@ function Application({invalidateSession}) {
       if (result.receiptNumber&&operation.current()&&operation.receiptCurrent()) await lookupReceipt(result.receiptNumber);
       if (operation.current()&&paymentForm.bookingId) await loadConfirmation(Number(paymentForm.bookingId));
       await loadDashboard(undefined,{operationSaved:true,errorGeneration:operation.owner});
+      await refreshCustomerFinancials({paymentId:Number(id)},operation.owner);
     } catch (e) { operation.fail(e); }
   }
 
@@ -1515,7 +1526,7 @@ function Application({invalidateSession}) {
               {selectedRoom && <p>Rate: {currencySymbol}{Number(selectedRoom.price).toFixed(2)} / night · Duration: {((new Date(availQuery.end) - new Date(availQuery.start)) / 3600000).toFixed(1)} hours · {billableNights} billable night(s) · <strong>Total: {currencySymbol}{Number(selectedRoom.total).toFixed(2)}</strong></p>}
               <button type="button" className="btn btn-primary" disabled={creatingBooking || availabilityLoading || !!availabilityError} onClick={createBooking}>{creatingBooking ? "Saving…" : "Save booking"}</button>
               {confirmCard && <div className="booking-summary"><strong>Booking {confirmCard.bookingNumber} — {confirmCard.status}</strong><p>{confirmCard.clientName} · Room {confirmCard.roomNumber}</p><p>{formatDateTime(confirmCard.start)} to {formatDateTime(confirmCard.checkoutDate)}</p><p>Total: {currencySymbol}{Number(confirmCard.total).toFixed(2)} · Required verified payment: {currencySymbol}{Number(confirmCard.required).toFixed(2)} · Verified: {currencySymbol}{Number(confirmCard.paid).toFixed(2)} · Balance: {currencySymbol}{Number(confirmCard.balance).toFixed(2)}</p></div>}
-              {dashboard.bookingManagementReady && <BookingManagement bookings={bookings} rooms={rooms} apiRequest={apiRequest}
+              {dashboard.bookingManagementReady && <BookingManagement userRole={user.role} bookings={bookings} rooms={rooms} apiRequest={apiRequest}
                 money={value => currencySymbol + Number(value).toFixed(2)} dateLabel={formatDateTime} localDateTime={localDateTime}
                 captureErrorGeneration={errorOwner.capture}
                 onChanged={async (id,mode,message,errorGeneration) => {
@@ -1525,6 +1536,7 @@ function Application({invalidateSession}) {
                   setAvailabilityRevision(value => value + 1);
                   setPaymentForm(form => Number(form.bookingId) === id ? {...form,bookingId:"",amount:""} : form);
                   await loadDashboard(undefined,{operationSaved:true,errorGeneration});
+                  await refreshCustomerFinancials({bookingId:id},errorGeneration);
                 }} />}
             </section>
             <section className="operations-card" aria-labelledby="payment-heading">
@@ -1736,7 +1748,7 @@ function Application({invalidateSession}) {
                       </div>
                       <div className="c-stat-box highlight-danger">
                         <span className="c-stat-val">{currencySymbol}{clientDetail.stats.outstandingBalance.toFixed(2)}</span>
-                        <span className="c-stat-lbl">Outstanding Balance</span>
+                        <span className="c-stat-lbl">Outstanding Balance</span><small>Active bookings</small>{Number(clientDetail.stats.closedOutstandingBalance||0)>0&&<small>Closed-stay unpaid balance: {currencySymbol}{Number(clientDetail.stats.closedOutstandingBalance).toFixed(2)} (retained in history)</small>}
                       </div>
                     </div>
 
@@ -1998,7 +2010,10 @@ function Application({invalidateSession}) {
 
               {adminSubTab === "summary" && <><h3>Administration summary</h3>
               <p className="since-text">Bookings, occupancy, income, balances, receipts, staff, logins. Backend-enforced.</p>
-              <button type="button" className="btn btn-secondary" onClick={loadAdminSummary}>Load Summary</button>
+              <label htmlFor="summary-staff-filter">Transaction by (payment recorder)</label>
+              <select id="summary-staff-filter" value={summaryStaffFilter} onChange={e=>{asyncState.invalidate('summary');setSummaryStaffFilter(e.target.value);setAdminSummary(null);}}><option value="">All staff</option>{summaryStaffOptions.map(staff=><option key={staff.id} value={staff.id}>{staff.name} ({staff.role})</option>)}</select>
+              <button type="button" className="btn btn-secondary" onClick={()=>loadAdminSummary()}>Load Summary</button>
+              <p className="since-text">Income and transactions use the selected payment recorder. Outstanding balances always cover all active bookings.</p>
               {adminSummary && (
                 <div>
                   <div className="stats-grid" style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12, margin: "12px 0" }}>
@@ -2009,10 +2024,14 @@ function Application({invalidateSession}) {
                   </div>
                   <p><strong>Occupancy:</strong> {adminSummary.occupancy.map((o) => `${o.status}: ${o.c}`).join(" | ")}</p>
                   <p><strong>Verified income:</strong> {currencySymbol}{Number(adminSummary.incomeVerified).toFixed(2)} | <strong>Outstanding:</strong> {currencySymbol}{Number(adminSummary.outstanding).toFixed(2)} | <strong>Pending:</strong> {adminSummary.pendingCount} ({currencySymbol}{Number(adminSummary.pendingAmount || 0).toFixed(2)}) | <strong>Voids:</strong> {adminSummary.voidCount}</p>
+                  <h4>Individual payment transactions ({adminSummary.transactionCount || 0})</h4>
+                  <p>Verified: {adminSummary.verifiedCount || 0}; Pending: {adminSummary.pendingCount || 0}; Rejected: {adminSummary.rejectedCount || 0}; Voided/reversed: {adminSummary.voidCount || 0}. Only verified, non-voided payments are recognized income.</p>
+                  <div className="btn-group-row"><button type="button" disabled={adminSummary.transactionPagination?.previousOffset==null} onClick={()=>loadAdminSummary(adminSummary.transactionPagination.previousOffset)}>Previous transactions</button><button type="button" disabled={!adminSummary.transactionPagination?.hasMore} onClick={()=>loadAdminSummary(adminSummary.transactionPagination.nextOffset)}>Next transactions</button></div>
+                  <div className="table-responsive"><table className="data-table"><thead><tr><th>Payment</th><th>Booking</th><th>Customer</th><th>Amount</th><th>Method</th><th>Status</th><th>Transaction By</th><th>Verified By</th><th>Voided By</th></tr></thead><tbody>{(adminSummary.transactions||[]).map(transaction=><tr key={transaction.paymentId}><td>#{transaction.paymentId}</td><td>{transaction.bookingNumber||'#'+transaction.bookingId}</td><td>{transaction.clientName||'-'}</td><td>{currencySymbol}{Number(transaction.amount).toFixed(2)}</td><td>{transaction.method}</td><td>{transaction.category}</td><td>{transaction.recordedBy||'Unknown staff'}</td><td>{transaction.verifiedBy||'-'}</td><td>{transaction.voidedBy||'-'}</td></tr>)}</tbody><tfoot><tr><th colSpan="9">Filtered totals — Verified: {currencySymbol}{Number(adminSummary.transactionTotals?.verified?.amount||0).toFixed(2)}; Pending: {currencySymbol}{Number(adminSummary.transactionTotals?.pending?.amount||0).toFixed(2)}; Rejected: {currencySymbol}{Number(adminSummary.transactionTotals?.rejected?.amount||0).toFixed(2)}; Voided: {currencySymbol}{Number(adminSummary.transactionTotals?.voided?.amount||0).toFixed(2)}</th></tr></tfoot></table></div>
                   <h4>Latest Receipts ({adminSummary.receiptCount})</h4>
                   <div className="table-responsive">
                     <table className="data-table">
-                      <thead><tr><th>Receipt #</th><th>Issued</th><th>Member</th><th>Room</th><th>Amount</th><th>Method</th><th>Status</th></tr></thead>
+                      <thead><tr><th>Receipt #</th><th>Issued</th><th>Member</th><th>Room</th><th>Amount</th><th>Method</th><th>Status</th><th>Transaction By</th></tr></thead>
                       <tbody>
                         {adminSummary.receipts.map((rc) => (
                           <tr key={rc.id}>
@@ -2022,11 +2041,12 @@ function Application({invalidateSession}) {
                             <td>{rc.roomNumber || "-"}</td>
                             <td>{currencySymbol}{Number(rc.amount || 0).toFixed(2)}</td>
                             <td>{rc.method}</td>
-                            <td>{rc.paymentStatus}{rc.voidedAt ? " (VOIDED)" : ""}</td>
+                            <td>{rc.paymentStatus}{rc.category === "voided" || rc.voidedAt ? " (VOIDED)" : ""}</td>
+                            <td>{rc.recordedBy || "Unknown staff"}</td>
                           </tr>
                         ))}
                         {adminSummary.receipts.length === 0 && (
-                          <tr><td colSpan="7" className="no-records">No receipts issued yet.</td></tr>
+                          <tr><td colSpan="8" className="no-records">No receipts issued yet.</td></tr>
                         )}
                       </tbody>
                     </table>
@@ -2436,7 +2456,7 @@ function Application({invalidateSession}) {
                       {/* Summary stats */}
                       <div className="stats-grid" style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12 }}>
                         <div className="stat-card"><div className="stat-value">{currencySymbol}{Number(financialReport.financial?.totalIncome || 0).toFixed(2)}</div><div className="stat-label">Total Income</div></div>
-                        <div className="stat-card"><div className="stat-value">{currencySymbol}{Number(financialReport.financial?.totalPayments || 0).toFixed(2)}</div><div className="stat-label">Payments Recorded</div></div>
+                        <div className="stat-card"><div className="stat-value">{currencySymbol}{Number(financialReport.financial?.totalPayments || 0).toFixed(2)}</div><div className="stat-label">Recorded Amount (verified + pending)</div></div>
                         <div className="stat-card"><div className="stat-value">{currencySymbol}{Number(financialReport.outstandingTotal || 0).toFixed(2)}</div><div className="stat-label">Outstanding Balances</div></div>
                         <div className="stat-card"><div className="stat-value">{Number(financialReport.financial?.pendingPayments || 0)}</div><div className="stat-label">Pending Payments</div></div>
                       </div>
@@ -2447,19 +2467,20 @@ function Application({invalidateSession}) {
                         <div className="table-responsive">
                           <table className="data-table">
                             <thead>
-                              <tr><th>Period</th><th>Verified Income ({currencySymbol})</th></tr>
+                              <tr><th>Period</th><th>Verified Income ({currencySymbol})</th><th>Pending ({currencySymbol})</th><th>Verified Count</th><th>Pending Count</th></tr>
                             </thead>
                             <tbody>
                               {financialReport.incomeByPeriod?.map((row, i) => (
                                 <tr key={i}>
                                   <td>{row.period || row.month || row.day}</td>
                                   <td>{currencySymbol}{Number(row.verified || 0).toFixed(2)}</td>
+                                  <td>{currencySymbol}{Number(row.pending || 0).toFixed(2)}</td><td>{row.verifiedCount||0}</td><td>{row.pendingCount||0}</td>
                                 </tr>
                               ))}
                               {financialReport.incomeByPeriod?.length === 0 && (
-                                <tr><td colSpan="2" className="no-records">No data in period.</td></tr>
+                                <tr><td colSpan="5" className="no-records">No data in period.</td></tr>
                               )}
-                            </tbody>
+                            </tbody><tfoot><tr><th>Total</th><th>{currencySymbol}{Number(financialReport.financial?.totalIncome||0).toFixed(2)}</th><th>{currencySymbol}{Number(financialReport.financial?.pendingAmount||0).toFixed(2)}</th><th>{financialReport.financial?.verifiedPayments||0}</th><th>{financialReport.financial?.pendingPayments||0}</th></tr></tfoot>
                           </table>
                         </div>
                       </div>
@@ -2470,20 +2491,21 @@ function Application({invalidateSession}) {
                         <div className="table-responsive">
                           <table className="data-table">
                             <thead>
-                              <tr><th>Method</th><th>Count</th><th>Verified ({currencySymbol})</th></tr>
+                              <tr><th>Method</th><th>Verified Count</th><th>Verified ({currencySymbol})</th><th>Pending ({currencySymbol})</th><th>Pending Count</th></tr>
                             </thead>
                             <tbody>
                               {financialReport.paymentsByMethod?.map((row, i) => (
                                 <tr key={i}>
                                   <td>{row.method || "-"}</td>
-                                  <td>{Number(row.count || 0)}</td>
+                                  <td>{Number(row.verifiedCount || 0)}</td>
                                   <td>{currencySymbol}{Number(row.verified || 0).toFixed(2)}</td>
+                                  <td>{currencySymbol}{Number(row.pending || 0).toFixed(2)}</td><td>{row.pendingCount||0}</td>
                                 </tr>
                               ))}
                               {financialReport.paymentsByMethod?.length === 0 && (
-                                <tr><td colSpan="3" className="no-records">No data in period.</td></tr>
+                                <tr><td colSpan="5" className="no-records">No data in period.</td></tr>
                               )}
-                            </tbody>
+                            </tbody><tfoot><tr><th>Total</th><th>{financialReport.financial?.verifiedPayments||0}</th><th>{currencySymbol}{Number(financialReport.financial?.totalIncome||0).toFixed(2)}</th><th>{currencySymbol}{Number(financialReport.financial?.pendingAmount||0).toFixed(2)}</th><th>{financialReport.financial?.pendingPayments||0}</th></tr></tfoot>
                           </table>
                         </div>
                       </div>
@@ -2512,7 +2534,7 @@ function Application({invalidateSession}) {
                               {financialReport.balances?.length === 0 && (
                                 <tr><td colSpan="6" className="no-records">All balances settled.</td></tr>
                               )}
-                            </tbody>
+                            </tbody><tfoot><tr><th colSpan="3">All eligible bookings</th><th>{currencySymbol}{Number(financialReport.balanceBooked||0).toFixed(2)}</th><th>{currencySymbol}{Number(financialReport.balancePaid||0).toFixed(2)}</th><th>{currencySymbol}{Number(financialReport.outstandingTotal||0).toFixed(2)}</th></tr></tfoot>
                           </table>
                         </div>
                       </div>

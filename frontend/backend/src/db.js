@@ -209,6 +209,10 @@ export function initializeDatabase(env) {
       FOREIGN KEY (booking_id) REFERENCES bookings(id),
       FOREIGN KEY (approved_by_user_id) REFERENCES users(id)
     );`);
+  // Additive revocation metadata preserves the original credit-exception evidence.
+  addColumn("credit_exceptions", "revoked_at TEXT");
+  addColumn("credit_exceptions", "revoked_by_user_id INTEGER REFERENCES users(id)");
+  addColumn("credit_exceptions", "revocation_reason TEXT");
   // Backfill booking numbers for legacy rows
   const legacy = db.prepare("SELECT id, created_at FROM bookings WHERE booking_number IS NULL").all();
   if (legacy.length > 0) {
@@ -255,6 +259,11 @@ export function initializeDatabase(env) {
       FOREIGN KEY (payment_id) REFERENCES payments(id),
       FOREIGN KEY (booking_id) REFERENCES bookings(id)
     );`);
+  db.exec(`CREATE TABLE IF NOT EXISTS receipt_booking_snapshots (
+      receipt_id INTEGER PRIMARY KEY REFERENCES receipts(id),
+      booking_snapshot TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );`);
   db.exec(`CREATE TABLE IF NOT EXISTS payment_voids (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       payment_id INTEGER NOT NULL,
@@ -286,6 +295,7 @@ export function initializeDatabase(env) {
 
   seedUsers(env);
   seedRoomTypes();
+  ensureStudentsType();
   seedRooms();
   seedSettings();
 }
@@ -363,6 +373,16 @@ function seedRoomTypes() {
     insert.run("double bed", 80.0);
     insert.run("2 single beds", 75.0);
     insert.run("dorm", 25.0);
+  });
+}
+
+// Students uses the existing bed engine. Inherit an existing dorm profile price;
+// never overwrite a custom Students profile or invent a new accommodation rate.
+function ensureStudentsType() {
+  runInTransaction(() => {
+    if (db.prepare("SELECT 1 FROM room_types WHERE lower(trim(name)) = 'students'").get()) return;
+    const dorm = db.prepare("SELECT price FROM room_types WHERE lower(trim(name)) IN ('dorm','dormitory') ORDER BY CASE WHEN lower(trim(name)) = 'dorm' THEN 0 ELSE 1 END, id LIMIT 1").get();
+    if (dorm) db.prepare("INSERT INTO room_types (name, price) VALUES ('Students', ?)").run(dorm.price);
   });
 }
 

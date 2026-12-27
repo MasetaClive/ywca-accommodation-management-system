@@ -16,6 +16,7 @@ const schema=z.object({
  unitPrecision:z.number().int().min(2).max(6),header:z.array(slot).length(29),detail:z.array(slot).length(29),evidence:z.string().trim().max(2000)
 }).strict();
 const field=(source='blank',width=0,required=false,value='')=>({source,value,width,required});
+const confirmedMappings=[['header',0,'recordType'],['header',4,'account'],['detail',0,'recordType'],['detail',2,'quantity'],['detail',3,'unitPrice'],['detail',4,'grossAmount'],['detail',9,'itemCode'],['detail',10,'description']];
 export function emptyAccounting(){
  const header=Array.from({length:29},()=>field()),detail=Array.from({length:29},()=>field());
  for(const [i,width] of [[2,1],[3,1],[7,25],[10,30],[11,30],[12,30],[15,30],[16,30],[17,30],[18,5],[21,16],[22,16],[23,16],[25,10],[26,16],[28,1]])header[i]=field('blank',width);
@@ -34,7 +35,7 @@ export function validateAccounting(body){
  const c=p.data;
  if(c.effectiveFrom&&(!Number.isFinite(Date.parse(c.effectiveFrom+'T00:00:00Z'))||new Date(c.effectiveFrom+'T00:00:00Z').toISOString().slice(0,10)!==c.effectiveFrom))fail('Invalid configuration effective date.');
  if(c.taxTreatment==='exempt'&&c.taxRate!==''&&Number(c.taxRate)!==0)fail('Exempt treatment requires a zero VAT rate.');
- for(const [kind,position,source] of [['header',0,'recordType'],['header',4,'account'],['detail',0,'recordType'],['detail',9,'itemCode'],['detail',10,'description']])if(c[kind][position].source!==source)fail('Approved record types, USD001 and 1100/010 / Accommodation mappings cannot be replaced.');
+ for(const [kind,position,source] of confirmedMappings)if(c[kind][position].source!==source)fail('Confirmed 29-field record, account, quantity, exclusive/inclusive unit-price and item mappings cannot be replaced.');
  for(const kind of ['header','detail'])for(const s of c[kind]){
   if(/[\u0000-\u001f]/.test(s.value)||/^[=+\-@]/.test(s.value.trimStart()))fail('Unsafe literal field value.');
   if(['recordType','account','itemCode','description'].includes(s.source)&&!((kind==='header'&&['recordType','account'].includes(s.source))||(kind==='detail'&&['recordType','itemCode','description'].includes(s.source))))fail('Invalid fixed-field source.');
@@ -43,6 +44,7 @@ export function validateAccounting(body){
 }
 export function accountingBlockers(c){
  const errors=[];
+ for(const [kind,position,source] of confirmedMappings)if(c[kind][position].source!==source)errors.push('Restore confirmed '+kind+' field '+(position+1)+' ('+source+').');
  for(const [key,label] of [['taxCode','VAT code'],['taxRate','VAT rate'],['taxTreatment','tax treatment'],['rounding','rounding rule'],['roundingTarget','tax/net rounding target'],['currency','currency'],['effectiveFrom','effective date'],['dateFormat','date format'],['encoding','CSV encoding'],['evidence','accounting mapping evidence']])if(c[key]==='')errors.push('Configure '+label+'.');
  if(!c.currencyConfirmed)errors.push('Confirm the currency of historical payments and account USD001; no currency conversion is performed.');
  if(c.dueDays===null)errors.push('Configure payment-date due-day offset.');
@@ -80,7 +82,8 @@ export function formatDocument(payment,c,csvRow){
  const format=d=>c.dateFormat==='DD/MM/YYYY'?d.split('-').reverse().join('/'):d;
  const ref=c.referencePrefix+payment.paymentId.toString(36).toUpperCase().padStart(c.referenceWidth,'0');
  if(ref.length>c.referenceMaxLength)fail('A payment document reference exceeds the configured limit; no records exported.',409);
- const a=amounts(payment.amount,c),values={...payment,...a,documentReference:ref,transactionDate:format(date),dueDate:format(due.toISOString().slice(0,10)),currency:c.currency,taxCode:c.taxCode,taxRate:c.taxRate,taxTreatment:c.taxTreatment,quantity:'1',account:'USD001',itemCode:'1100/010',description:'Accommodation'};
+ // The confirmed import layout carries BOTH prices: D4 exclusive and D5 inclusive, regardless of input tax treatment.
+ const a=amounts(payment.amount,{...c,taxTreatment:c.taxTreatment==='exempt'?'exempt':'exclusive'}),values={...payment,...a,documentReference:ref,transactionDate:format(date),dueDate:format(due.toISOString().slice(0,10)),currency:c.currency,taxCode:c.taxCode,taxRate:c.taxRate,taxTreatment:c.taxTreatment,quantity:'1',account:'USD001',itemCode:'1100/010',description:'Accommodation'};
  const render=(fields,kind)=>fields.map(s=>{
   let value=s.source==='recordType'?kind:s.source==='blank'?'':s.source==='literal'?s.value:values[s.source];
   if((s.required===true||s.required===payment.customerType)&&(value===null||value===undefined||String(value).trim()===''))fail('Payment '+payment.paymentId+' is missing required '+s.source+'; no records exported.',409);
@@ -90,5 +93,14 @@ export function formatDocument(payment,c,csvRow){
  });
  const rows=[render(c.header,'Header'),render(c.detail,'Detail')];rows.forEach(csvRow);
  return {paymentId:payment.paymentId,documentReference:ref,rows,...a,currency:c.currency};
+}
+export function assertConfirmedDocument(doc,payment,c){
+ const errors=accountingBlockers(c);if(errors.length)fail('Previously exported payment '+payment.paymentId+' requires accounting configuration reconciliation: '+errors.join(' '),409);
+ const expected=amounts(payment.amount,{...c,taxTreatment:c.taxTreatment==='exempt'?'exempt':'exclusive'});
+ const rows=doc.rows;
+ if(doc.netAmount!==expected.netAmount||doc.taxAmount!==expected.taxAmount||doc.grossAmount!==expected.grossAmount||
+    !Array.isArray(rows)||rows.length!==2||rows.some(row=>!Array.isArray(row)||row.length!==29)||
+    [[0,0,'Header'],[0,4,'USD001'],[1,0,'Detail'],[1,2,'1'],[1,3,expected.unitPrice],[1,4,expected.grossAmount],[1,9,'1100/010'],[1,10,'Accommodation']].some(([r,i,value])=>String(rows[r][i]).trim()!==value))
+   fail('Previously exported payment '+payment.paymentId+' does not match the confirmed exclusive/inclusive 29-field layout; reconcile the sealed document before import. Existing references were preserved.',409);
 }
 export function layoutIdentity(c){return digest({header:c.header,detail:c.detail,dateFormat:c.dateFormat,encoding:c.encoding,currency:c.currency});}

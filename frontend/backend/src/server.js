@@ -1,3 +1,5 @@
+import {summaryFinancials} from './financial-summary.js';
+import {verifiedCentsForBooking,monetaryAmount} from './financial-ledger.js';
 import {createPastelRouter} from './pastel-export.js';
 import {reportRange,financialReport,incomeReport,methodReport,outstandingReport} from './financial-reports.js';
 import {validStaffPassword} from './staff-password.js';
@@ -177,22 +179,16 @@ function getPaymentPolicy() {
     deposit_fixed: Number(get("payment_deposit_fixed", "0")),
   };
 }
-function bookingTotals(roomPrice, nights) {
-  const total = Number((roomPrice * nights).toFixed(2));
+function roundedMoney(value,multiplier=1,divisor=1) {
+  const rational=x=>{const m=String(x).match(/^(\d+)(?:\.(\d+))?(?:e([+-]?\d+))?$/i);if(!m)throw Object.assign(new Error('Invalid pricing amount.'),{status:409});const scale=(m[2]||'').length-Number(m[3]||0);if(Math.abs(scale)>100)throw Object.assign(new Error('Pricing amount is outside supported precision.'),{status:409});return scale>=0?[BigInt(m[1]+(m[2]||'')),10n**BigInt(scale)]:[BigInt(m[1]+(m[2]||''))*10n**BigInt(-scale),1n];};
+  const [n,d]=rational(value),[mn,md]=rational(multiplier),den=d*md*BigInt(divisor),num=n*mn*100n;return monetaryAmount((num+den/2n)/den);
+}
+function bookingTotals(roomPrice,nights){return roundedMoney(roomPrice,nights);}
+function requiredFor(policy,total){
+  if(policy.mode==='deposit'){if(policy.deposit_fixed>0)return Math.min(total,roundedMoney(policy.deposit_fixed));return roundedMoney(total,Math.min(100,Math.max(1,policy.deposit_percent||50)),100);}
   return total;
 }
-function requiredFor(policy, total) {
-  if (policy.mode === "deposit") {
-    if (policy.deposit_fixed > 0) return Math.min(total, Number(policy.deposit_fixed.toFixed(2)));
-    const pct = Math.min(100, Math.max(1, policy.deposit_percent || 50));
-    return Number((total * pct / 100).toFixed(2));
-  }
-  return total;
-}
-function verifiedPaid(bookingId) {
-  const r = db.prepare("SELECT COALESCE(SUM(amount),0) AS s FROM payments WHERE booking_id = ? AND status = 'verified' AND voided_at IS NULL").get(bookingId);
-  return Number(r.s || 0);
-}
+function verifiedPaid(bookingId) { return monetaryAmount(verifiedCentsForBooking(db,bookingId)); }
 function clientDisplayName(c) {
   if (!c) return "";
   if (c.first_name || c.surname) return `${c.first_name || ""} ${c.surname || ""}`.trim();
@@ -215,6 +211,11 @@ function normalizeClientInput(d) {
     notes: (d.notes || "").trim() || null,
   };
 }
+function snapshotReceiptBooking(receiptId,bookingId) {
+  const booking=db.prepare(`SELECT b.booking_number AS bookingNumber,b.guest_name AS guestName,b.expected_nights AS nights,b.total_amount AS total,b.required_amount AS required,b.check_in_expected_at AS checkInExpectedAt,b.check_out_expected_at AS checkOutExpectedAt,r.number AS roomNumber,b.bed_number AS bedNumber FROM bookings b JOIN rooms r ON r.id=b.room_id WHERE b.id=?`).get(bookingId);
+  if(!booking)throw Error('Receipt booking not found.');
+  db.prepare('INSERT OR IGNORE INTO receipt_booking_snapshots(receipt_id,booking_snapshot,created_at) VALUES(?,?,?)').run(receiptId,JSON.stringify(booking),new Date().toISOString());
+}
 function ensureReceipt(paymentId, bookingId, userId) {
   const existing = db.prepare("SELECT id, receipt_number FROM receipts WHERE payment_id = ?").get(paymentId);
   if (existing) return existing;
@@ -224,6 +225,7 @@ function ensureReceipt(paymentId, bookingId, userId) {
     .run(`TMP-${Date.now()}-${paymentId}`, paymentId, bookingId, now, userId);
   const num = `RCP-${yr}-${String(Number(ins.lastInsertRowid)).padStart(6, "0")}`;
   db.prepare("UPDATE receipts SET receipt_number = ? WHERE id = ?").run(num, Number(ins.lastInsertRowid));
+  snapshotReceiptBooking(Number(ins.lastInsertRowid),bookingId);
   audit(userId,"issue-receipt","receipt",Number(ins.lastInsertRowid),{paymentId,bookingId});
   return { id: Number(ins.lastInsertRowid), receipt_number: num };
 }
@@ -245,7 +247,7 @@ function bookingInterval(startValue, endValue, nightsValue) {
     checkIn: new Date(start).toISOString(), checkOut: new Date(end).toISOString() };
 }
 function isDormitory(type) {
-  return ["dormitory","dorm"].includes(type.trim().toLowerCase());
+  return ["dormitory","dorm","students"].includes(type.trim().toLowerCase());
 }
 function dormitoryCapacity(room) {
   return isDormitory(room.bed_type) ? room.dormitory_bed_count : null;
@@ -441,12 +443,12 @@ function getNotifications() {
   const bookingsWithPayments = db.prepare(`
     SELECT b.id, b.guest_name AS guestName, b.expected_nights AS expectedNights, b.status, r.number AS roomNumber,
            rt.price AS roomPrice, b.total_amount AS totalAmount, b.required_amount AS requiredAmount,
-           COALESCE((SELECT SUM(amount) FROM payments WHERE booking_id = b.id AND status = 'verified' AND voided_at IS NULL), 0) AS paidAmount,
-           (SELECT json_group_array(amount) FROM payments WHERE booking_id=b.id AND status='verified' AND voided_at IS NULL) AS verifiedAmounts
+           COALESCE((SELECT SUM(amount) FROM payments WHERE booking_id = b.id AND status = 'verified' AND voided_at IS NULL AND NOT EXISTS(SELECT 1 FROM payment_voids pv WHERE pv.payment_id=payments.id)), 0) AS paidAmount,
+           (SELECT json_group_array(amount) FROM payments WHERE booking_id=b.id AND status='verified' AND voided_at IS NULL AND NOT EXISTS(SELECT 1 FROM payment_voids pv WHERE pv.payment_id=payments.id)) AS verifiedAmounts
     FROM bookings b
     JOIN rooms r ON b.room_id = r.id
     LEFT JOIN room_types rt ON r.bed_type = rt.name
-    WHERE b.status IN ('checked-in', 'checked-out')
+    WHERE b.cancelled_at IS NULL AND b.status IN ('expected','checked-in')
   `).all();
 
   const outstandingPayments = bookingsWithPayments.map(b => {
@@ -523,8 +525,8 @@ app.get("/api/dashboard", (req, res) => {
       `SELECT b.id, b.booking_number AS bookingNumber, b.room_id AS roomId, b.bed_number AS bedNumber, b.guest_name AS guestName, b.source,
        b.expected_nights AS expectedNights, CASE WHEN b.cancelled_at IS NOT NULL THEN 'cancelled' ELSE b.status END AS status, b.total_amount AS totalAmount, b.required_amount AS requiredAmount,
        b.check_in_expected_at AS checkInExpectedAt, b.check_out_expected_at AS checkOutExpectedAt, b.checked_in_at AS checkedInAt, b.checked_out_at AS checkedOutAt, b.created_at AS createdAt,
-       COALESCE((SELECT SUM(amount) FROM payments WHERE booking_id = b.id AND status = 'verified' AND voided_at IS NULL), 0) AS verifiedPaid,
-       (SELECT COUNT(*) FROM credit_exceptions WHERE booking_id = b.id) AS hasException
+       COALESCE((SELECT SUM(amount) FROM payments WHERE booking_id = b.id AND status = 'verified' AND voided_at IS NULL AND NOT EXISTS(SELECT 1 FROM payment_voids pv WHERE pv.payment_id=payments.id)), 0) AS verifiedPaid,
+       (SELECT COUNT(*) FROM credit_exceptions WHERE booking_id = b.id AND revoked_at IS NULL) AS hasException
       FROM bookings b ORDER BY b.id DESC`
     )
     .all()
@@ -532,7 +534,7 @@ app.get("/api/dashboard", (req, res) => {
 
   const payments = db
     .prepare(
-      `SELECT id, booking_id AS bookingId, amount, method, status, reference, voided_at AS voidedAt, paid_at AS paidAt
+      `SELECT id, booking_id AS bookingId, amount, method, status, reference, COALESCE(voided_at,(SELECT created_at FROM payment_voids pv WHERE pv.payment_id=payments.id LIMIT 1)) AS voidedAt, paid_at AS paidAt
       FROM payments ORDER BY id DESC`
     )
     .all();
@@ -651,13 +653,18 @@ app.post("/api/bookings", requireRole(["manager", "matron"]), (req, res) => {
 });
 
 const bookingRevision = z.number().int().nonnegative();
+const centAmount = z.number().nonnegative().refine(value=>{try{return value===0 || Boolean(decimalCents(value));}catch{return false;}});
 const amendmentSchema = z.object({
   revision: bookingRevision,
   roomId: z.number().int().positive(),
+  bedNumber: z.number().int().min(1).max(100).nullable().optional(),
   checkInExpectedAt: z.iso.datetime({offset:true}),
   checkOutExpectedAt: z.iso.datetime({offset:true}),
+  correctedTotal: centAmount.optional(),
+  priceCorrectionReason: z.string().trim().min(5).max(500).optional(),
+  useCurrentPolicy: z.boolean().optional(),
 }).strict();
-const amendCommitSchema = amendmentSchema.extend({ quotedTotal: z.number().nonnegative() });
+const amendCommitSchema = amendmentSchema.extend({ quotedTotal: centAmount });
 const cancelBookingSchema = z.object({revision:bookingRevision,reason:z.string().trim().min(5).max(500)}).strict();
 
 function managementBooking(id) {
@@ -668,87 +675,91 @@ function managementBooking(id) {
     policy_snapshot AS policySnapshot, booking_revision AS revision FROM bookings WHERE id=?`).get(id);
   if (!booking) throw Object.assign(new Error("Booking not found."), {status:404});
   if (booking.cancelledAt) booking.status = "cancelled";
-  const payment = db.prepare(`SELECT count(*) AS records,
-    coalesce(sum(CASE WHEN status='verified' AND voided_at IS NULL THEN amount END),0) AS verified,
-    coalesce(sum(CASE WHEN status='pending' AND voided_at IS NULL THEN amount END),0) AS pending
-    FROM payments WHERE booking_id=?`).get(id);
-  const exception = db.prepare("SELECT 1 FROM credit_exceptions WHERE booking_id=?").get(id);
-  const restriction = booking.status !== "expected" ? "Only bookings awaiting check-in can be changed."
-    : payment.records || exception ? "Financial history or a credit exception exists. Ask a manager to review it. No payment or refund will be changed." : null;
-  return {booking,payment,restriction};
+  const rows=db.prepare(`SELECT p.amount,p.status,p.voided_at,
+    EXISTS(SELECT 1 FROM payment_voids v WHERE v.payment_id=p.id) AS reversed FROM payments p WHERE p.booking_id=?`).all(id);
+  const payment={records:rows.length,verified:monetaryAmount(verifiedCentsForBooking(db,id)),pending:0,activeRecords:0};
+  let pending=0n;
+  for(const p of rows)if(!p.voided_at&&!p.reversed&&['verified','pending'].includes(p.status)){payment.activeRecords++;if(p.status==='pending')pending+=decimalCents(p.amount);}
+  payment.pending=monetaryAmount(pending);
+  const creditException=db.prepare("SELECT id,reason FROM credit_exceptions WHERE booking_id=? AND revoked_at IS NULL").get(id) || null;
+  const lifecycle=booking.status!=="expected"?"Only bookings awaiting check-in can be changed.":null;
+  const exceptionRestriction=creditException?"An active credit exception exists. A Manager must revoke it with a reason before changing this booking.":null;
+  const restriction=lifecycle || exceptionRestriction;
+  const cancelRestriction=lifecycle || (payment.activeRecords?"Active pending or verified payments must first be rejected or voided through the authorized financial controls. No automatic refund is made.":null) || exceptionRestriction;
+  return {booking,payment,creditException,restriction,cancelRestriction};
 }
-
-function validateManagementEdit(current, revision) {
-  if (current.restriction) throw Object.assign(new Error(current.restriction), {status:409});
-  if (current.booking.revision !== revision) throw Object.assign(new Error("This booking changed. Reload before trying again."), {status:409});
+function validateManagementEdit(current,revision,operation='amend') {
+  const restriction=operation==='cancel'?current.cancelRestriction:current.restriction;
+  if(restriction)throw Object.assign(new Error(restriction),{status:409});
+  if(current.booking.revision!==revision)throw Object.assign(new Error("This booking changed. Reload before trying again."),{status:409});
 }
-
-function quoteBookingAmendment(current, input) {
-  if (current.booking.status !== "expected" || current.booking.revision !== input.revision) {
-    throw Object.assign(new Error("This booking is no longer editable or has changed. Reload before trying again."), {status:409});
+function quoteBookingAmendment(current,input) {
+  if(current.booking.status!=="expected" || current.booking.revision!==input.revision)
+    throw Object.assign(new Error("This booking is no longer editable or has changed. Reload before trying again."),{status:409});
+  if((input.correctedTotal!==undefined || input.useCurrentPolicy)&&!input.priceCorrectionReason)
+    throw Object.assign(new Error("A correction reason of at least 5 characters is required for a manual price or payment-policy correction."),{status:400});
+  const win=bookingInterval(input.checkInExpectedAt,input.checkOutExpectedAt);
+  const sameRoom=input.roomId===current.booking.roomId;
+  const bedNumber=input.bedNumber!==undefined?input.bedNumber:(sameRoom?current.booking.bedNumber:null);
+  const room=assertRoomReady(input.roomId,bedNumber,sameRoom?current.booking.id:null);
+  if(hasOverlap(input.roomId,win.start,win.end,current.booking.id,bedNumber))
+    throw Object.assign(new Error("Room already has an overlapping active booking for these dates."),{status:409});
+  let saved,policy;
+  try{saved=JSON.parse(current.booking.policySnapshot);policy=policySchema.parse(saved);}
+  catch{if(!input.useCurrentPolicy)throw Object.assign(new Error("Saved pricing policy is unavailable. Explicitly select the current configured payment policy and provide a correction reason."),{status:409});}
+  if(input.useCurrentPolicy)policy=policySchema.parse(getPaymentPolicy());
+  const rate=bedNumber!==null?room.dormitory_bed_price:db.prepare("SELECT price FROM room_types WHERE name=?").get(room.bed_type)?.price;
+  if(!Number.isFinite(rate)||rate<0)throw Object.assign(new Error("Room pricing is unavailable."),{status:409});
+  const sameAllocation=sameRoom&&bedNumber===current.booking.bedNumber;
+  let total=bookingTotals(rate,win.nights),pricingSource='room-catalog';
+  if(sameAllocation && !input.useCurrentPolicy && input.correctedTotal===undefined){
+    const oldTotal=current.booking.total===0?0n:decimalCents(current.booking.total);
+    if(saved?.priceCorrection){if(!Number.isInteger(current.booking.nights)||current.booking.nights<=0)throw Object.assign(new Error('Saved corrected-rate duration is invalid. Explicitly correct the price or payment policy.'),{status:409});const n=oldTotal*BigInt(win.nights),d=BigInt(current.booking.nights);total=monetaryAmount((n+d/2n)/d);pricingSource='saved-corrected-rate';}
+    else if(Number.isFinite(saved?.roomPrice)){total=bookingTotals(saved.roomPrice,win.nights);pricingSource='saved-booking-rate';}
   }
-  const win = bookingInterval(input.checkInExpectedAt, input.checkOutExpectedAt);
-  const {bedNumber} = current.booking;
-  if (bedNumber !== null && input.roomId !== current.booking.roomId)
-    roomConflict("An individual bed booking can only be amended within its assigned room.");
-  const sameRoom = input.roomId === current.booking.roomId;
-  const room = assertRoomReady(input.roomId, bedNumber, sameRoom ? current.booking.id : null);
-  if (hasOverlap(input.roomId, win.start, win.end, current.booking.id, bedNumber)) {
-    throw Object.assign(new Error("Room already has an overlapping active booking for these dates."), {status:409});
-  }
-  const rate = bedNumber !== null ? room.dormitory_bed_price : db.prepare("SELECT rt.price FROM rooms r JOIN room_types rt ON rt.name=r.bed_type WHERE r.id=?").get(input.roomId)?.price;
-  let policy;
-  try { policy = policySchema.parse(JSON.parse(current.booking.policySnapshot)); }
-  catch { throw Object.assign(new Error("Saved pricing policy is unavailable. Ask a manager to review it."), {status:409}); }
-  if (!Number.isFinite(rate) || rate < 0) throw Object.assign(new Error("Room pricing is unavailable."), {status:409});
-  const total = bookingTotals(rate, win.nights);
-  const required = requiredFor(policy, total);
-  const delta = value => Number(value.toFixed(2));
-  return {roomId:input.roomId,checkInExpectedAt:win.checkIn,checkOutExpectedAt:win.checkOut,
-    nights:win.nights,total,required,policySnapshot:JSON.stringify({...policy,total,required,roomPrice:rate}),
-    difference:delta(total-Number(current.booking.total)),outstanding:Math.max(0,delta(total-current.payment.verified)),
-    overpayment:Math.max(0,delta(current.payment.verified-total))};
+  if(input.correctedTotal!==undefined){total=input.correctedTotal;pricingSource='explicit-price-correction';}
+  const required=requiredFor(policy,total),totalCents=total===0?0n:decimalCents(total),paid=verifiedCentsForBooking(db,current.booking.id);
+  const previousTotal=current.booking.total===0?0n:decimalCents(current.booking.total);
+  const policySnapshot={...policy,total,required,roomPrice:pricingSource==='saved-booking-rate'?saved.roomPrice:rate,pricingSource,
+    ...(pricingSource==='explicit-price-correction'||pricingSource==='saved-corrected-rate'?{priceCorrection:{total,nights:win.nights,reason:input.priceCorrectionReason||saved.priceCorrection.reason}}:{}),
+    ...(input.useCurrentPolicy?{policyCorrection:{source:'explicit-current-configured-policy',reason:input.priceCorrectionReason}}:{})};
+  return {roomId:input.roomId,bedNumber,checkInExpectedAt:win.checkIn,checkOutExpectedAt:win.checkOut,nights:win.nights,total,required,
+    policySnapshot:JSON.stringify(policySnapshot),pricingSource,difference:monetaryAmount(totalCents-previousTotal),
+    outstanding:monetaryAmount(totalCents>paid?totalCents-paid:0n),overpayment:monetaryAmount(paid>totalCents?paid-totalCents:0n)};
 }
-
-function bookingManagementRoute(schema, work) {
-  return (req,res) => {
-    const input = schema?.safeParse(req.body);
-    if (input && !input.success) return res.status(400).json({message:"Enter valid booking dates, room, or cancellation reason."});
-    try { return res.json(work(Number(req.params.id), input?.data, req.user.sub)); }
-    catch (err) { return res.status(err.status || 500).json({message:err.status ? err.message : "Booking management operation failed."}); }
-  };
+function bookingManagementRoute(schema,work){
+  return(req,res)=>{const input=schema?.safeParse(req.body);if(input&&!input.success)return res.status(400).json({message:"Enter valid booking dates, room, cent-precision total, or correction/cancellation reason."});
+    try{return res.json(work(Number(req.params.id),input?.data,req.user.sub));}catch(err){return res.status(err.status||500).json({message:err.status?err.message:"Booking management operation failed."});}};
 }
-
-const receptionRoles = requireRole(["manager","matron"]);
-app.get("/api/bookings/:id/manage", receptionRoles, bookingManagementRoute(null, id => managementBooking(id)));
-app.post("/api/bookings/:id/amendment-quote", receptionRoles, bookingManagementRoute(amendmentSchema, (id,input) => {
-  const current = managementBooking(id);
-  return {...quoteBookingAmendment(current,input),restriction:current.restriction};
-}));
-app.post("/api/bookings/:id/amend", receptionRoles, bookingManagementRoute(amendCommitSchema, (id,input,actor) => runInTransaction(() => {
-  const current = managementBooking(id);
-  validateManagementEdit(current,input.revision);
-  const next = quoteBookingAmendment(current,input);
-  if (input.quotedTotal !== next.total) throw Object.assign(new Error("Price changed. Review a new quote before saving."), {status:409});
-  const oldRoomId = current.booking.roomId;
-  const ids = [...new Set([oldRoomId,next.roomId])];
-  const before = ids.map(roomId => ({roomId,...roomState(roomId)}));
-  db.prepare(`UPDATE bookings SET room_id=?,check_in_expected_at=?,check_out_expected_at=?,expected_nights=?,
+const receptionRoles=requireRole(["manager","matron"]);
+app.get("/api/bookings/:id/manage",receptionRoles,bookingManagementRoute(null,id=>managementBooking(id)));
+app.post("/api/bookings/:id/amendment-quote",receptionRoles,bookingManagementRoute(amendmentSchema,(id,input)=>{const current=managementBooking(id);return {...quoteBookingAmendment(current,input),restriction:current.restriction};}));
+app.post("/api/bookings/:id/amend",receptionRoles,bookingManagementRoute(amendCommitSchema,(id,input,actor)=>runInTransaction(()=>{
+  const current=managementBooking(id);validateManagementEdit(current,input.revision);const next=quoteBookingAmendment(current,input);
+  if(input.quotedTotal!==next.total)throw Object.assign(new Error("Price changed. Review a new quote before saving."),{status:409});
+  const ids=[...new Set([current.booking.roomId,next.roomId])],before=ids.map(roomId=>({roomId,...roomState(roomId)}));
+  for(const receipt of db.prepare('SELECT id FROM receipts WHERE booking_id=?').all(id))snapshotReceiptBooking(receipt.id,id);
+  db.prepare(`UPDATE bookings SET room_id=?,bed_number=?,check_in_expected_at=?,check_out_expected_at=?,expected_nights=?,
     total_amount=?,required_amount=?,policy_snapshot=?,booking_revision=booking_revision+1 WHERE id=?`)
-    .run(next.roomId,next.checkInExpectedAt,next.checkOutExpectedAt,next.nights,next.total,next.required,next.policySnapshot,id);
-  const after = ids.map(roomId => ({roomId,...syncRoomState(roomId)}));
-  audit(actor,"amend-booking","booking",id,{before:current.booking,after:managementBooking(id).booking,rooms:{before,after},financialDecision:"no financial history; repriced with saved policy"});
-  return {message:"Booking amended."};
+    .run(next.roomId,next.bedNumber,next.checkInExpectedAt,next.checkOutExpectedAt,next.nights,next.total,next.required,next.policySnapshot,id);
+  const after=ids.map(roomId=>({roomId,...syncRoomState(roomId)}));
+  audit(actor,"amend-booking","booking",id,{before:current.booking,after:managementBooking(id).booking,rooms:{before,after},
+    reason:input.priceCorrectionReason||null,financialDecision:"Payment and receipt records retained; authoritative verified balance recalculated.",pricingSource:next.pricingSource});
+  return{message:"Booking amended."};
 })));
-app.post("/api/bookings/:id/cancel", receptionRoles, bookingManagementRoute(cancelBookingSchema, (id,input,actor) => runInTransaction(() => {
-  const current = managementBooking(id);
-  validateManagementEdit(current,input.revision);
-  const roomId = current.booking.roomId;
-  const before = roomState(roomId);
+app.post("/api/bookings/:id/cancel",receptionRoles,bookingManagementRoute(cancelBookingSchema,(id,input,actor)=>runInTransaction(()=>{
+  const current=managementBooking(id);validateManagementEdit(current,input.revision,'cancel');const roomId=current.booking.roomId,before=roomState(roomId);
   db.prepare("UPDATE bookings SET cancelled_at=?,booking_revision=booking_revision+1 WHERE id=?").run(new Date().toISOString(),id);
-  const after = syncRoomState(roomId);
-  audit(actor,"cancel-booking","booking",id,{reason:input.reason,before:current.booking,after:managementBooking(id).booking,rooms:{before,after},financialDecision:"unpaid cancellation; no refund or payment change"});
-  return {message:"Booking cancelled. No payment or refund was changed."};
+  const after=syncRoomState(roomId);audit(actor,"cancel-booking","booking",id,{reason:input.reason,before:current.booking,after:managementBooking(id).booking,rooms:{before,after},financialDecision:"No active funds or credit exception; reversed/rejected history retained. No automatic refund."});
+  return{message:"Booking cancelled. No payment or refund was changed."};
+})));
+app.post('/api/bookings/:id/credit-exception/revoke',requireRole(['manager']),bookingManagementRoute(cancelBookingSchema,(id,input,actor)=>runInTransaction(()=>{
+  const current=managementBooking(id);if(current.booking.status!=='expected'||current.booking.revision!==input.revision)throw Object.assign(new Error('Booking changed or is not awaiting check-in.'),{status:409});
+  const old=db.prepare('SELECT * FROM credit_exceptions WHERE booking_id=? AND revoked_at IS NULL').get(id);if(!old)throw Object.assign(new Error('No active credit exception exists.'),{status:409});
+  db.prepare('UPDATE credit_exceptions SET revoked_at=?,revoked_by_user_id=?,revocation_reason=? WHERE id=?').run(new Date().toISOString(),actor,input.reason,old.id);
+  db.prepare('UPDATE bookings SET booking_revision=booking_revision+1 WHERE id=?').run(id);
+  audit(actor,'credit-exception-revoked','booking',id,{reason:input.reason,before:old,after:db.prepare('SELECT * FROM credit_exceptions WHERE id=?').get(old.id)});
+  return{message:'Credit exception revoked. Original approval and revocation history retained.'};
 })));
 
 function auditBarcodeRejection(req,bookingId,roomId,direction,error) {
@@ -795,7 +806,7 @@ app.post("/api/bookings/:id/check-in", requireRole(["manager", "matron"]), (req,
       }
       const paid = verifiedPaid(bookingId);
       const required = Number(booking.required ?? booking.total ?? 0);
-      const exc = db.prepare("SELECT id FROM credit_exceptions WHERE booking_id = ?").get(bookingId);
+      const exc = db.prepare("SELECT id FROM credit_exceptions WHERE booking_id = ? AND revoked_at IS NULL").get(bookingId);
       if (!exc && paid < required - 0.009) {
         throw Object.assign(new Error(`Payment requirement not met. Verified ${paid.toFixed(2)} of required ${required.toFixed(2)}.`), { status: 402 });
       }
@@ -844,7 +855,7 @@ app.post("/api/bookings/:id/check-out", requireRole(["manager", "matron"]), (req
         const due=Math.max(Number(financial.total_amount),Number(financial.required_amount));
         if(financial.total_amount===null||financial.required_amount===null||!Number.isFinite(due)||due<0)
           throw Object.assign(new Error('Saved checkout payment requirements are unavailable. Manager review is required.'),{status:503});
-        const credit=db.prepare('SELECT id FROM credit_exceptions WHERE booking_id=?').get(bookingId);
+        const credit=db.prepare('SELECT id FROM credit_exceptions WHERE booking_id=? AND revoked_at IS NULL').get(bookingId);
         if(!credit&&verifiedPaid(bookingId)<due-0.009)
           throw Object.assign(new Error('Verified payment and balance requirements are not met for checkout.'),{status:402});
       }
@@ -950,15 +961,15 @@ app.post("/api/payments/:id/verify", requireRole(["manager", "matron"]), (req, r
   const parsed = verifyPaymentSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ message: "Invalid verification payload." });
   const pid = Number(req.params.id);
-  const pay = db.prepare("SELECT id, booking_id, status, voided_at FROM payments WHERE id = ?").get(pid);
+  const pay = db.prepare("SELECT id, booking_id, status, voided_at, EXISTS(SELECT 1 FROM payment_voids v WHERE v.payment_id=payments.id) AS reversed FROM payments WHERE id = ?").get(pid);
   if (!pay) return res.status(404).json({ message: "Payment not found." });
-  if (pay.voided_at) return res.status(400).json({ message: "Voided payments cannot be verified." });
+  if (pay.voided_at || pay.reversed) return res.status(400).json({ message: "Voided payments cannot be verified." });
   if (pay.status !== "pending") return res.status(400).json({ message: `Payment already ${pay.status}.` });
   const now = new Date().toISOString();
   let receiptNumber = null;
   try { runInTransaction(() => {
-    const current = db.prepare("SELECT status, voided_at FROM payments WHERE id = ?").get(pid);
-    if (current.status !== "pending" || current.voided_at) throw Object.assign(new Error("Payment is no longer pending."), { status: 409 });
+    const current = db.prepare("SELECT status, voided_at, EXISTS(SELECT 1 FROM payment_voids v WHERE v.payment_id=payments.id) AS reversed FROM payments WHERE id = ?").get(pid);
+    if (current.status !== "pending" || current.voided_at || current.reversed) throw Object.assign(new Error("Payment is no longer pending."), { status: 409 });
     db.prepare("UPDATE payments SET status = ?, verified_by_user_id = ?, verified_at = ? WHERE id = ?").run(parsed.data.status, req.user.sub, now, pid);
     if (parsed.data.status === "verified") receiptNumber = ensureReceipt(pid, pay.booking_id, req.user.sub).receipt_number;
     audit(req.user.sub, `payment-${parsed.data.status}`, "payment", pid, { bookingId: pay.booking_id, approvingRole: req.user.role, approvedAt: now });
@@ -973,11 +984,11 @@ app.post("/api/payments/:id/void", requireRole(["manager"]), (req, res) => {
   const parsed = voidSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ message: "A void reason (5-500 chars) is required." });
   const pid = Number(req.params.id);
-  const pay = db.prepare("SELECT id, booking_id, status, voided_at FROM payments WHERE id = ?").get(pid);
-  if (!pay) return res.status(404).json({ message: "Payment not found." });
-  if (pay.voided_at) return res.status(400).json({ message: "Payment already voided." });
   const now = new Date().toISOString();
   runInTransaction(() => {
+    const pay = db.prepare("SELECT id, booking_id, voided_at, EXISTS(SELECT 1 FROM payment_voids v WHERE v.payment_id=payments.id) AS reversed FROM payments WHERE id=?").get(pid);
+    if (!pay) throw Object.assign(new Error("Payment not found."), {status:404});
+    if (pay.voided_at || pay.reversed) throw Object.assign(new Error("Payment already voided."), {status:400});
     db.prepare("UPDATE payments SET status = 'rejected', void_reason = ?, voided_at = ?, voided_by_user_id = ? WHERE id = ?")
       .run(parsed.data.reason, now, req.user.sub, pid);
     db.prepare("INSERT INTO payment_voids (payment_id, reason, voided_by_user_id, created_at) VALUES (?, ?, ?, ?)")
@@ -995,7 +1006,7 @@ app.post("/api/bookings/:id/credit-exception", requireRole(["manager"]), (req, r
   const booking = db.prepare("SELECT id, client_id, status, cancelled_at, total_amount, required_amount, policy_snapshot, booking_revision FROM bookings WHERE id = ?").get(bookingId);
   if (!booking) return res.status(404).json({ message: "Booking not found." });
   if (booking.status !== "expected" || booking.cancelled_at) return res.status(400).json({ message: "Only bookings awaiting check-in can receive an exception." });
-  if (db.prepare("SELECT id FROM credit_exceptions WHERE booking_id = ?").get(bookingId)) {
+  if (db.prepare("SELECT id FROM credit_exceptions WHERE booking_id = ? AND revoked_at IS NULL").get(bookingId)) {
     return res.status(400).json({ message: "Credit exception already exists for this booking." });
   }
   const required = Number(booking.required_amount ?? booking.total_amount ?? 0);
@@ -1005,13 +1016,14 @@ app.post("/api/bookings/:id/credit-exception", requireRole(["manager"]), (req, r
     const current = db.prepare("SELECT status,cancelled_at,booking_revision FROM bookings WHERE id=?").get(bookingId);
     if (!current || current.status !== "expected" || current.cancelled_at || current.booking_revision !== booking.booking_revision)
       throw Object.assign(new Error("Booking changed. Reload before approving an exception."),{status:409});
-    if (db.prepare("SELECT 1 FROM credit_exceptions WHERE booking_id=?").get(bookingId))
+    if (db.prepare("SELECT 1 FROM credit_exceptions WHERE booking_id=? AND revoked_at IS NULL").get(bookingId))
       throw Object.assign(new Error("Credit exception already exists for this booking."),{status:409});
     const paid = verifiedPaid(bookingId);
-    db.prepare(`INSERT INTO credit_exceptions (booking_id, client_id, approved_by_user_id, reason, amount_paid, outstanding_balance, requirement_snapshot, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
-      .run(bookingId, booking.client_id, req.user.sub, parsed.data.reason, paid, Number((required - paid).toFixed(2)), snapshot, now);
-    audit(req.user.sub, "credit-exception-approved", "booking", bookingId, { paid, required });
+    const previous=db.prepare('SELECT * FROM credit_exceptions WHERE booking_id=?').get(bookingId);
+    if(previous){
+      db.prepare('UPDATE credit_exceptions SET client_id=?,approved_by_user_id=?,reason=?,amount_paid=?,outstanding_balance=?,requirement_snapshot=?,created_at=?,revoked_at=NULL,revoked_by_user_id=NULL,revocation_reason=NULL WHERE id=?').run(booking.client_id,req.user.sub,parsed.data.reason,paid,Number((required-paid).toFixed(2)),snapshot,now,previous.id);
+    }else db.prepare(`INSERT INTO credit_exceptions (booking_id,client_id,approved_by_user_id,reason,amount_paid,outstanding_balance,requirement_snapshot,created_at) VALUES(?,?,?,?,?,?,?,?)`).run(bookingId,booking.client_id,req.user.sub,parsed.data.reason,paid,Number((required-paid).toFixed(2)),snapshot,now);
+    audit(req.user.sub,'credit-exception-approved','booking',bookingId,{paid,required,before:previous||null,after:db.prepare('SELECT * FROM credit_exceptions WHERE booking_id=?').get(bookingId)});
   }); } catch (err) {return res.status(err.status || 500).json({message:err.status ? err.message : "Credit exception could not be recorded."});}
   return res.status(201).json({ message: "Credit exception approved." });
 });
@@ -1023,12 +1035,12 @@ app.get("/api/receipts/:idOrNumber", requireRole(["manager", "matron"]), (req, r
   const sysRow = db.prepare("SELECT value FROM settings WHERE key = 'system_name'").get();
   const receipt = db.prepare(`
     SELECT r.receipt_number AS receiptNumber, r.created_at AS issuedAt, r.payment_id AS paymentId, r.booking_id AS bookingId,
-           p.amount, p.method, p.status AS paymentStatus, p.reference, p.paid_at AS paidAt, p.voided_at AS voidedAt,
-           u.name AS cashier,
+           p.amount, p.method, p.status AS paymentStatus, p.reference, p.paid_at AS paidAt, COALESCE(p.voided_at,(SELECT created_at FROM payment_voids pv WHERE pv.payment_id=p.id LIMIT 1)) AS voidedAt,
+           (SELECT booking_snapshot FROM receipt_booking_snapshots WHERE receipt_id=r.id) AS bookingSnapshot, u.name AS cashier,
            b.booking_number AS bookingNumber, b.guest_name AS guestName, b.expected_nights AS nights,
            b.total_amount AS total, b.required_amount AS required,
            b.check_in_expected_at AS checkInExpectedAt, b.check_out_expected_at AS checkOutExpectedAt,
-           (SELECT COALESCE(SUM(amount), 0) FROM payments WHERE booking_id = b.id AND status = 'verified' AND voided_at IS NULL) AS verifiedPaid,
+           (SELECT COALESCE(SUM(amount), 0) FROM payments WHERE booking_id = b.id AND status = 'verified' AND voided_at IS NULL AND NOT EXISTS(SELECT 1 FROM payment_voids pv WHERE pv.payment_id=payments.id)) AS verifiedPaid,
            rm.number AS roomNumber,
            c.first_name AS firstName, c.surname, c.name AS clientName, c.national_id AS nationalId,
            c.contact_number AS contactNumber, c.nok_name AS nokName, c.nok_contact AS nokContact
@@ -1041,6 +1053,8 @@ app.get("/api/receipts/:idOrNumber", requireRole(["manager", "matron"]), (req, r
     WHERE r.receipt_number = ? OR CAST(r.payment_id AS TEXT) = ?
   `).get(key, key);
   if (!receipt) return res.status(404).json({ message: "Receipt not found. Enter receipt number (RCP-...) or payment ID." });
+  if(receipt.bookingSnapshot){try{const snapshot=JSON.parse(receipt.bookingSnapshot);Object.assign(receipt,snapshot);}catch{return res.status(409).json({message:"Historical receipt details require reconciliation."});}}
+  delete receipt.bookingSnapshot;
   receipt.checkOutExpectedAt ||= new Date(stayWindow(receipt.checkInExpectedAt, receipt.nights).end).toISOString();
   return res.json({ system: sysRow?.value || "YWCA", receipt });
 });
@@ -1048,7 +1062,7 @@ app.get("/api/receipts/:idOrNumber", requireRole(["manager", "matron"]), (req, r
 // Pending acknowledgment has no official receipt number and creates no rows.
 app.get("/api/payments/:id/acknowledgment", requireRole(["manager", "matron"]), (req, res) => {
   const payment = db.prepare(`SELECT p.id AS paymentId, p.booking_id AS bookingId, p.amount, p.method,
-    p.status AS paymentStatus, p.reference, p.paid_at AS paidAt, p.voided_at AS voidedAt,
+    p.status AS paymentStatus, p.reference, p.paid_at AS paidAt, COALESCE(p.voided_at,(SELECT created_at FROM payment_voids pv WHERE pv.payment_id=p.id LIMIT 1)) AS voidedAt,
     b.booking_number AS bookingNumber, b.expected_nights AS nights, b.total_amount AS total,
     b.check_in_expected_at AS checkInExpectedAt, b.check_out_expected_at AS checkOutExpectedAt,
     c.name AS clientName, c.first_name AS firstName, c.surname, c.national_id AS nationalId,
@@ -1094,7 +1108,7 @@ app.get("/api/bookings/:id/confirmation", requireRole(["manager", "matron"]), (r
            r.number AS roomNumber, c.first_name AS firstName, c.surname, c.name AS clientName,
     c.national_id AS nationalId, c.contact_number AS contactNumber, c.nok_name AS nokName,
            c.nok_contact AS nokContact, r.bed_type AS roomType,
-           (SELECT receipt_number FROM receipts WHERE payment_id IN (SELECT id FROM payments WHERE booking_id = b.id AND status = 'verified' AND voided_at IS NULL) LIMIT 1) AS receiptNumber
+           (SELECT receipt_number FROM receipts WHERE payment_id IN (SELECT id FROM payments WHERE booking_id = b.id AND status = 'verified' AND voided_at IS NULL AND NOT EXISTS(SELECT 1 FROM payment_voids pv WHERE pv.payment_id=payments.id)) LIMIT 1) AS receiptNumber
      FROM bookings b LEFT JOIN rooms r ON r.id = b.room_id LEFT JOIN clients c ON c.id = b.client_id
      WHERE b.id = ?`).get(bid);
    if (!b) return res.status(404).json({ message: "Booking not found." });
@@ -1105,63 +1119,16 @@ app.get("/api/bookings/:id/confirmation", requireRole(["manager", "matron"]), (r
      checkoutDate: checkoutAt ? checkoutAt.toISOString() : null });
 });
 
-// Super-admin summary (manager only): occupancy, income, balances, receipts, staff, logins
-app.get("/api/admin/summary", requireRole(["manager"]), (_req, res) => {
-  const byStatus = new Map();
-  for (const {id} of db.prepare("SELECT id FROM rooms").all()) {
-    const {status} = roomState(id);
-    byStatus.set(status,(byStatus.get(status) || 0) + 1);
-  }
-  const rooms = [...byStatus].map(([status,c]) => ({status,c}));
-  const income = db.prepare("SELECT COALESCE(SUM(amount),0) s FROM payments WHERE status='verified' AND voided_at IS NULL").get().s;
-  const pending = db.prepare("SELECT COUNT(*) c, COALESCE(SUM(amount),0) s FROM payments WHERE status='pending' AND voided_at IS NULL").get();
-  const outstanding = db.prepare(`
-    SELECT COALESCE(SUM(CASE WHEN (b.total_amount - COALESCE((SELECT SUM(amount) FROM payments WHERE booking_id=b.id AND status='verified' AND voided_at IS NULL),0)) > 0
-      THEN (b.total_amount - COALESCE((SELECT SUM(amount) FROM payments WHERE booking_id=b.id AND status='verified' AND voided_at IS NULL),0)) ELSE 0 END),0) s
-    FROM bookings b WHERE b.cancelled_at IS NULL AND b.status IN ('expected','checked-in')`).get().s;
-  const incomeByMethod = db.prepare(`
-    SELECT method,
-           COALESCE(SUM(CASE WHEN status='verified' AND voided_at IS NULL THEN amount ELSE 0 END),0) AS verified,
-           COALESCE(SUM(CASE WHEN status='pending' AND voided_at IS NULL THEN amount ELSE 0 END),0) AS pending,
-           COUNT(*) AS count
-    FROM payments GROUP BY method ORDER BY verified DESC`).all();
-  const incomeByPeriod = db.prepare(`
-    SELECT date(paid_at) AS period,
-           COALESCE(SUM(CASE WHEN status='verified' AND voided_at IS NULL THEN amount ELSE 0 END),0) AS verified,
-           COALESCE(SUM(CASE WHEN status='pending' AND voided_at IS NULL THEN amount ELSE 0 END),0) AS pending,
-           COUNT(*) AS count
-    FROM payments GROUP BY date(paid_at) ORDER BY period DESC LIMIT 31`).all();
-  const receipts = db.prepare(`
-    SELECT r.id, r.receipt_number AS receiptNumber, r.created_at AS issuedAt,
-           p.id AS paymentId, p.amount, p.method, p.status AS paymentStatus, p.reference,
-           p.paid_at AS paidAt, p.voided_at AS voidedAt,
-           b.booking_number AS bookingNumber, c.name AS clientName, rm.number AS roomNumber,
-           u.name AS cashier
-    FROM receipts r
-    JOIN payments p ON p.id = r.payment_id
-    JOIN bookings b ON b.id = r.booking_id
-    LEFT JOIN clients c ON c.id = b.client_id
-    LEFT JOIN rooms rm ON rm.id = b.room_id
-    LEFT JOIN users u ON u.id = r.created_by_user_id
-    ORDER BY r.id DESC LIMIT 50`).all();
-  const receiptCount = db.prepare("SELECT COUNT(*) c FROM receipts").get().c;
-  const staff = db.prepare("SELECT id, name, email, role, is_disabled AS isDisabled, created_at AS createdAt FROM users ORDER BY role, name").all();
-  const logins = db.prepare("SELECT id, user_id AS userId, CASE WHEN user_id IS NULL THEN '[unknown]' ELSE email END AS email, success, created_at AS createdAt FROM login_events ORDER BY id DESC LIMIT 100").all();
-  const voids = db.prepare("SELECT COUNT(*) c FROM payment_voids").get();
-  return res.json({
-    occupancy: rooms,
-    incomeVerified: Number(income || 0),
-    pendingCount: Number(pending.c || 0),
-    pendingAmount: Number(pending.s || 0),
-    outstanding: Number(outstanding || 0),
-    incomeByMethod,
-    incomeByPeriod,
-    receiptCount: Number(receiptCount || 0),
-    receipts,
-    staff,
-    logins,
-    voidCount: voids.c
-  });
+// Super-admin summary: exact recognized income and payment-recorder attribution.
+app.get("/api/admin/summary", requireRole(["manager"]), (req,res) => {
+  try {
+    const staffId=req.query.staffId===undefined||req.query.staffId===''?null:Number(req.query.staffId),offset=req.query.offset===undefined?0:Number(req.query.offset);
+    const byStatus=new Map();for(const {id} of db.prepare('SELECT id FROM rooms').all()){const {status}=roomState(id);byStatus.set(status,(byStatus.get(status)||0)+1);}
+    const financial=summaryFinancials(db,{staffId,offset});
+    const staff=db.prepare('SELECT id,name,email,role,is_disabled AS isDisabled,created_at AS createdAt FROM users ORDER BY role,name').all();
+    const logins=db.prepare("SELECT id,user_id AS userId,CASE WHEN user_id IS NULL THEN '[unknown]' ELSE email END AS email,success,created_at AS createdAt FROM login_events ORDER BY id DESC LIMIT 100").all();
+    return res.json({occupancy:[...byStatus].map(([status,c])=>({status,c})),...financial,staff,logins});
+  } catch(error) {return res.status(error.status||500).json({message:error.status?error.message:'Summary could not be reconciled.'});}
 });
 
 // Manager-only payment policy config
@@ -1686,25 +1653,18 @@ adminRouter.get("/reports/login-history", (req, res) => {
 });
 
 // BOOKINGS REPORT (with date filtering)
-adminRouter.get("/reports/bookings", (req, res) => {
-  const from = String(req.query.from || "");
-  const to = String(req.query.to || "");
-  const limit = Math.min(500, Math.max(1, Number(req.query.limit || 250)));
-  const offset = Math.max(0, Number(req.query.offset || 0));
-  const whereClause = (from && to) ? "WHERE created_at >= ? AND created_at < ?" : "";
-  const dbParams = (from && to) ? [from + "T00:00:00.000Z", (new Date(to + "T00:00:00.000Z").getTime() + 86400000).toString()] : [];
-
-  const rows = db.prepare(
-    `SELECT b.id, b.booking_number AS bookingNumber, CASE WHEN b.cancelled_at IS NOT NULL THEN 'cancelled' ELSE b.status END AS status, b.total_amount AS totalAmount,
-           b.required_amount AS requiredAmount, b.check_in_expected_at AS checkInExpectedAt,
-           b.checked_in_at AS checkedInAt, b.checked_out_at AS checkedOutAt, b.created_at AS createdAt,
-           c.name AS clientName, c.national_id AS nationalId, r.number AS roomNumber,
-           COALESCE((SELECT SUM(amount) FROM payments WHERE booking_id = b.id AND status='verified' AND voided_at IS NULL), 0) AS verifiedPaid
-    FROM bookings b LEFT JOIN clients c ON c.id = b.client_id LEFT JOIN rooms r ON r.id = b.room_id
-    ${whereClause} ORDER BY b.id DESC LIMIT ? OFFSET ?`
-  ).all(...dbParams, limit, offset);
-  const total = db.prepare(`SELECT COUNT(*) AS c FROM bookings ${whereClause}`).get(...dbParams);
-  return res.json({ bookings: rows, total: Number(total.c || 0) });
+adminRouter.get("/reports/bookings", (req,res)=>{
+  const hasDates=req.query.from!==undefined||req.query.to!==undefined,range=hasDates?reportRange(req.query):null;
+  if(hasDates&&!range)return res.status(400).json({message:'Select valid ordered From and To reporting dates.'});
+  const limit=Number(req.query.limit??250),offset=Number(req.query.offset??0);
+  if(!Number.isSafeInteger(limit)||limit<1||limit>500||!Number.isSafeInteger(offset)||offset<0)return res.status(400).json({message:'Invalid booking report page.'});
+  const where=range?'WHERE julianday(b.created_at)>=julianday(?) AND julianday(b.created_at)<julianday(?)':'',params=range?[range.start,range.end]:[];
+  const rows=db.prepare(`SELECT b.id,b.booking_number AS bookingNumber,CASE WHEN b.cancelled_at IS NOT NULL THEN 'cancelled' ELSE b.status END AS status,
+    b.total_amount AS totalAmount,b.required_amount AS requiredAmount,b.check_in_expected_at AS checkInExpectedAt,b.checked_in_at AS checkedInAt,b.checked_out_at AS checkedOutAt,b.created_at AS createdAt,
+    c.name AS clientName,c.national_id AS nationalId,r.number AS roomNumber FROM bookings b LEFT JOIN clients c ON c.id=b.client_id LEFT JOIN rooms r ON r.id=b.room_id ${where} ORDER BY b.id DESC LIMIT ? OFFSET ?`).all(...params,limit,offset);
+  for(const booking of rows)booking.verifiedPaid=Number(verifiedCentsForBooking(db,booking.id))/100;
+  const total=db.prepare(`SELECT count(*) AS c FROM bookings b ${where}`).get(...params).c;
+  return res.json({bookings:rows,total});
 });
 
 // ==========================================
@@ -1789,37 +1749,27 @@ clientRouter.get("/:id", (req, res) => {
   `).all(...(customerTypesReady(db)?[clientId,clientId]:[clientId]));
 
   const paymentsStmt = db.prepare(`
-    SELECT p.id, p.amount, p.method, p.status, p.paid_at AS paidAt, p.voided_at AS voidedAt,
-           r.receipt_number AS receiptNumber
-    FROM payments p LEFT JOIN receipts r ON r.payment_id = p.id
-    WHERE p.booking_id = ?
-    ORDER BY p.id DESC
-  `);
-
-  const invoices = bookings.map(b => {
-    const bPayments = paymentsStmt.all(b.id);
-    const verifiedOnly = bPayments.filter((p) => p.status === "verified" && !p.voidedAt);
-    const totalPaid = verifiedOnly.reduce((sum, p) => sum + p.amount, 0);
-    const totalCost = Number(b.totalAmount ?? (b.expectedNights * (b.roomPrice || 0)));
-    const balance = totalCost - totalPaid;
-    return {
-      id: b.id,
-      roomNumber: b.roomNumber,
-      roomType: b.roomType,
-      expectedNights: b.expectedNights,
-      roomPrice: b.roomPrice,
-      totalCost,
-      totalPaid,
-      balance: b.status === "cancelled" ? 0 : balance,
-      status: b.status,
-      checkInExpectedAt: b.checkInExpectedAt,
-      checkedInAt: b.checkedInAt,
-      checkedOutAt: b.checkedOutAt,
-      payments: bPayments
-    };
+    SELECT p.id,p.amount,p.method,p.status,p.paid_at AS paidAt,COALESCE(p.voided_at,(SELECT created_at FROM payment_voids pv WHERE pv.payment_id=p.id LIMIT 1)) AS voidedAt,
+      EXISTS(SELECT 1 FROM payment_voids pv WHERE pv.payment_id=p.id) AS reversed,
+      p.created_by_user_id AS recordedByUserId,recorder.name AS recordedBy,
+      p.verified_by_user_id AS verifiedByUserId,verifier.name AS verifiedBy,
+      p.voided_by_user_id AS voidedByUserId,voider.name AS voidedBy,r.receipt_number AS receiptNumber
+    FROM payments p LEFT JOIN receipts r ON r.payment_id=p.id LEFT JOIN users recorder ON recorder.id=p.created_by_user_id
+    LEFT JOIN users verifier ON verifier.id=p.verified_by_user_id LEFT JOIN users voider ON voider.id=p.voided_by_user_id
+    WHERE p.booking_id=? ORDER BY p.id DESC`);
+  const invoices=bookings.map(b=>{
+    const bPayments=paymentsStmt.all(b.id),paidCents=verifiedCentsForBooking(db,b.id);
+    const totalCost=Number(b.totalAmount??(b.expectedNights*(b.roomPrice||0))),totalCents=totalCost===0?0n:decimalCents(totalCost),rawBalance=totalCents-paidCents;
+    const category=p=>p.voidedAt||p.reversed?'voided':p.status;
+    const totals=Object.fromEntries(['verified','pending','rejected','voided'].map(status=>{const rows=bPayments.filter(p=>category(p)===status);return [status,{count:rows.length,amount:Number(rows.reduce((n,p)=>n+decimalCents(p.amount),0n))/100}];}));
+    return {id:b.id,roomNumber:b.roomNumber,roomType:b.roomType,expectedNights:b.expectedNights,roomPrice:b.roomPrice,
+      totalCost,totalPaid:Number(paidCents)/100,balance:b.status==='cancelled'?0:Number(rawBalance)/100,
+      outstanding:b.status==='cancelled'?0:Number(rawBalance>0n?rawBalance:0n)/100,overpayment:Number(rawBalance<0n?-rawBalance:0n)/100,
+      status:b.status,checkInExpectedAt:b.checkInExpectedAt,checkedInAt:b.checkedInAt,checkedOutAt:b.checkedOutAt,
+      paymentTotals:totals,payments:bPayments.map(p=>({...p,category:category(p)}))};
   });
-
-  const outstandingBalance = invoices.filter(inv => inv.status !== "cancelled").reduce((sum, inv) => sum + Math.max(0, inv.balance), 0);
+  const outstandingBalance=Number(invoices.filter(inv=>['expected','checked-in'].includes(inv.status)).reduce((n,inv)=>n+BigInt(Math.round(inv.outstanding*100)),0n))/100;
+  const closedOutstandingBalance=Number(invoices.filter(inv=>inv.status==='checked-out').reduce((n,inv)=>n+BigInt(Math.round(inv.outstanding*100)),0n))/100;
   const stays = bookings.filter(b => b.status === "checked-in" || b.status === "checked-out");
   const roomsStayed = [...new Set(stays.map(b => b.roomNumber))];
   const visitsCount = stays.length;
@@ -1845,7 +1795,7 @@ clientRouter.get("/:id", (req, res) => {
     stats: {
       visitsCount,
       roomsStayed,
-      outstandingBalance
+      outstandingBalance,closedOutstandingBalance,outstandingScope:"active-bookings"
     },
     bookings,
     invoices,

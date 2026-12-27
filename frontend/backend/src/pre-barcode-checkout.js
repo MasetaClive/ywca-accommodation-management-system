@@ -1,3 +1,4 @@
+import {monetaryAmount,verifiedCentsForBooking} from './financial-ledger.js';
 // Read-only compatibility policy. No barcode schema is created and no request can
 // add eligibility. Original server audit evidence is durable; this process captures
 // a fixed set of already-occupied stays before it accepts any requests.
@@ -40,8 +41,8 @@ export function createPreBarcodeCheckoutPolicy(db, activationRequested = false) 
     if (!current || JSON.stringify(current)!==JSON.stringify(saved)) fail('Pre-barcode stay evidence changed. Manager review is required.');
     const total=Number(booking.total_amount), required=Number(booking.required_amount);
     if (booking.total_amount===null || booking.required_amount===null || !Number.isFinite(total) || !Number.isFinite(required) || total<0 || required<0) fail('Saved payment and balance requirements are unavailable.');
-    const paid=Number(db.prepare("SELECT COALESCE(SUM(amount),0) AS paid FROM payments WHERE booking_id=? AND status='verified' AND voided_at IS NULL").get(bookingId).paid);
-    const exception=db.prepare('SELECT id FROM credit_exceptions WHERE booking_id=?').get(bookingId);
+    const paid=monetaryAmount(verifiedCentsForBooking(db,bookingId));
+    const exception=db.prepare('SELECT id FROM credit_exceptions WHERE booking_id=? AND revoked_at IS NULL').get(bookingId);
     const needed=Math.max(total,required);
     if (!Number.isFinite(paid) || (!exception && paid<needed-0.009)) fail('Verified payment and balance requirements are not met for pre-barcode checkout.',402);
     return {...saved,paid,required:needed,exception:Boolean(exception)};

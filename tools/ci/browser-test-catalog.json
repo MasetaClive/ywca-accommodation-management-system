@@ -537,6 +537,30 @@
         "line": 29
       },
       "titleSha256": "7b6ababc1c9e26bb9cc6ae8afbb48fe96188207ac01ef3a47d33a784a33e2fb5"
+    },
+    {
+      "id": "YWCA-BASE-018",
+      "source": {
+        "file": "frontend/e2e/workflows.spec.mjs",
+        "line": 214
+      },
+      "titleSha256": "92456d545281651469c0bd3ccff783e54892876b4fa463aa7a61305ee68a4127"
+    },
+    {
+      "id": "YWCA-BASE-019",
+      "source": {
+        "file": "frontend/e2e/workflows.spec.mjs",
+        "line": 243
+      },
+      "titleSha256": "20c9ceeb5f736f0aa717ca5fac9eda81a631d1567e0006a9a69571e26bcfe769"
+    },
+    {
+      "id": "YWCA-BASE-020",
+      "source": {
+        "file": "frontend/e2e/workflows.spec.mjs",
+        "line": 255
+      },
+      "titleSha256": "f1c126ee7ac258dd9a9875731cb8c99e2d25d476e66e635355985c5d6271a319"
     }
   ]
 }

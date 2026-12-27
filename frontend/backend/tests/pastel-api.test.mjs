@@ -35,6 +35,22 @@ test('Pastel production export uses confirmed settings, reconciles real payments
  assert.equal(db.prepare("SELECT count(*) n FROM settings WHERE key LIKE 'pastel_export_document:%'").get().n,3);assert.equal(db.prepare("SELECT count(*) n FROM audit_logs WHERE action='pastel-csv-download'").get().n,2);assert.equal(financial(),before);
  const dashboard=(await api('/dashboard',undefined,matron)).body;assert.ok(Object.keys(dashboard.settings).every(k=>!k.startsWith('pastel_export_')));assert.ok(Object.keys((await api('/admin/settings')).body.settings).every(k=>!k.startsWith('pastel_export_')));
 });
+test('Pastel actual accommodation payments export in every supported period with confirmed 29-field prices',async()=>{
+ const before=financial(),keys=db.prepare("SELECT key FROM settings WHERE key LIKE 'pastel_export_document:%' ORDER BY key").all();
+ for(const period of ['day','week','month','year','custom']){
+  const q=period==='custom'?'?period=custom&from='+today+'&to='+today:'?period='+period+'&date='+today;
+  const result=await api('/admin/pastel-export/download'+q);assert.equal(result.status,200);assert.equal(result.body.syntheticOnly,false);assert.equal(result.body.totalVerified,'12.64');assert.equal(result.body.paymentCount,3);
+  const rows=Buffer.from(result.body.contentBase64,'base64').toString('ascii').trimEnd().split('\r\n').map(row=>row.split(','));assert.equal(rows.length,6);assert.ok(rows.every(row=>row.length===29));
+  const details=rows.filter(row=>row[0]==='Detail');assert.deepEqual(details.map(row=>row[2]),['1','1','1']);assert.deepEqual(details.map(row=>row[3]),['0.087','0.174','10.730']);assert.deepEqual(details.map(row=>row[4]),['0.10','0.20','12.34']);assert.ok(rows.filter(row=>row[0]==='Header').every(row=>row[4]==='USD001'));assert.ok(details.every(row=>row[9].trim()==='1100/010'&&row[10].trim()==='Accommodation'));
+ }
+ assert.equal(financial(),before);assert.deepEqual(db.prepare("SELECT key FROM settings WHERE key LIKE 'pastel_export_document:%' ORDER BY key").all(),keys);
+});
+test('Pastel existing sealed document with incompatible Detail 4 blocks download without changing records or references',async()=>{
+ const row=db.prepare("SELECT key,value FROM settings WHERE key LIKE 'pastel_export_document:%' ORDER BY key LIMIT 1").get();const document=JSON.parse(row.value);document.rows[1][3]=document.rows[1][4];
+ const before=financial(),audits=db.prepare("SELECT count(*) n FROM audit_logs WHERE action='pastel-csv-download'").get().n;
+ try{db.prepare('UPDATE settings SET value=? WHERE key=?').run(JSON.stringify(document),row.key);const response=await api('/admin/pastel-export/download'+query);assert.equal(response.status,409);assert.match(response.body.message,/sealed document/);assert.equal(response.body.contentBase64,undefined);assert.equal(db.prepare("SELECT count(*) n FROM audit_logs WHERE action='pastel-csv-download'").get().n,audits);assert.equal(db.prepare('SELECT value FROM settings WHERE key=?').get(row.key).value,JSON.stringify(document));assert.equal(financial(),before);}finally{db.prepare('UPDATE settings SET value=? WHERE key=?').run(row.value,row.key);}
+});
+
 test('Pastel configured synthetic acceptance uses the real formatter without exporting customers or reserving documents',async()=>{const before=financial(),count=db.prepare("SELECT count(*) n FROM settings").get().n,r=await api('/admin/pastel-export/test-candidate'+query);assert.equal(r.status,200);assert.equal(r.body.syntheticOnly,true);assert.equal(r.body.totalInclusive,'20.00');const csv=Buffer.from(r.body.contentBase64,'base64').toString('ascii');assert.match(csv,/TEST-VAT/);assert.match(csv,/SYNTHETIC INDIVIDUAL/);assert.ok(!csv.includes('Synthetic Pastel Company'));assert.equal(csv.split('\r\n').filter(Boolean).length,4);assert.equal(db.prepare("SELECT count(*) n FROM settings").get().n,count);assert.equal(financial(),before);});
 test('Pastel export audit failure rolls back all metadata and returns no partial file',async()=>{
  const before=financial(),keys=db.prepare("SELECT key,value FROM settings WHERE key LIKE 'pastel_export_%' ORDER BY key").all();

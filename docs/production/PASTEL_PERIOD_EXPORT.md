@@ -77,3 +77,16 @@ Customer-containing originals are not committed:
 - YWCA_Pastel_Corrected_Template.xlsx proposes buyer slots and expressly leaves tax, buyer fields and due-date semantics unverified.
 
 National ID and next of kin are never substituted for VAT/TIN. Existing customer-report CSVs, End of Shift journals, Sage safeguards, payment verification, roles and credentials are unchanged.
+
+
+## Version 1.0.5 confirmed format correction
+
+The client reconfirmed the applicable 29-field Header/Detail format. The following source positions are now invariant in new/saved configurations and production output: Header 5 customer account USD001; Detail 3 quantity 1; Detail 4 exclusive unit price; Detail 5 inclusive unit price; Detail 10 item 1100/010; Detail 11 Accommodation. D4 always derives the exclusive price from the verified gross control amount and the configured genuine tax policy, including when input treatment is inclusive. D5 remains the inclusive verified amount (quantity is one). The existing rational/BigInt exclusive-price reconciliation validates serialized precision against net, VAT and gross; insufficient precision blocks export instead of changing payments.
+
+The actual Manager-only production route remains GET /api/admin/pastel-export/download. It queries accommodation payments/guests/company payers/bookings/receipts for day, Monday–Sunday week, month, year and custom Africa/Harare dates; it never falls back to synthetic rows. Existing confirmation, immutable profile revisions, reference reservations, audit transactions and duplicate-import warnings remain. External acceptance is recorded separately and is not a precondition for generating an actual configured CSV for accountant validation. Missing essential accounting values still prevent an unsafe export.
+
+Previously sealed documents are checked against the confirmed fixed positions and configured financial values. An older gross-only D4 or incompatible mapping blocks the entire download for explicit accounting reconciliation. Existing references and sealed rows are not silently rewritten, deleted or reissued. Previously correct exclusive-price documents continue to use their original references. No database schema migration is required.
+
+Original evidence was recovered read-only. CSV and .enz SHA-256 match the provenance above. Workbook SHA-256 is 922cd6238ef9c0133f3dcbd5e471ce2b6cc399605d85ae2ce3c112571bf0d973; it still contains unverified markers concerning tax, buyer fields and due dates. Client confirmation of the fixed structure does not supply a VAT rate/code, rounding policy, historical currency, numbering limits, buyer/tax/due field meanings or actual Pastel test-company import evidence. These must be saved and confirmed by a Manager using the existing configuration. Sample 8.696 / 10 is not used to invent a client tax rate. No external import acceptance or production-site activation is claimed.
+
+Focused regressions verify all five periods return actual DB fixture transactions, no synthetic production content, exact 29-field pairs, D3/D4/D5 values, fixed codes, net+VAT=gross reconciliation, stable references, no financial mutations, authorization and rejection of incompatible legacy sealed rows. Synthetic fixtures remain separate from the production download.
